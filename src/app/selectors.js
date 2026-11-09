@@ -198,7 +198,7 @@ function sessionRow(ctx, bind, r) {
   const allHere = r.present === MEMBERS.length;
   const orderedOutcomes = [...r.outcomes].sort((a, b) => a.name.localeCompare(b.name));
   const away = orderedOutcomes.filter((o) => !o.here).map((o) => o.name + (o.beer ? ' (beer earned)' : ''));
-  const eventMeta = [r.s.activity.toLowerCase() === 'video games' ? r.s.game : '', r.s.location].filter(Boolean).join(' · ');
+  const eventMeta = [r.s.game, r.s.location].filter(Boolean).join(' · ');
   return {
     ...eventShareView(ctx.S, r.s.id, false, bind),
     isRow: true, isHead: false, label: '', id: r.s.id, wd: d.wd, d: d.d, mo: d.mo, when: d.when,
@@ -351,9 +351,16 @@ const SELECTORS = {
     const isEditing = !!f.editId;
     const activityKey = f.activity.trim().toLowerCase();
     const isVideoGames = activityKey === 'video games';
+    const showActivityDetail = !!activityKey && activityKey !== 'mixed activities';
+    const savedDetails = S.seasons.flatMap((season) => season.sessions).concat(S.discordEvents || [])
+      .filter((event) => String(event.activity || '').trim().toLowerCase() === activityKey)
+      .map((event) => String(event.game || '').trim()).filter(Boolean);
+    const detailNames = [...(isVideoGames ? GAME_OPTIONS.filter((name) => name !== 'Other') : []), ...savedDetails];
+    const seenDetails = new Set();
+    const detailOptions = detailNames.filter((name) => { const key = name.toLowerCase(); if (seenDetails.has(key)) return false; seenDetails.add(key); return true; }).sort((a, b) => a.localeCompare(b)).map((name) => ({ name }));
     return {
       form: f, isEditing: isEditing, recTitle: isEditing ? 'Edit gathering' : 'New gathering',
-      isVideoGames: isVideoGames, isGameOther: isVideoGames && f.gameChoice === 'Other', isLocationOther: f.locationChoice === 'Other',
+      showActivityDetail: showActivityDetail, detailOptions: detailOptions, detailLabel: isVideoGames ? 'Video game' : 'Details', isLocationOther: f.locationChoice === 'Other',
       cancelEdit: bind('cancelEdit'),
       actChips: names.map((a) => {
         const on = activityKey === a.toLowerCase();

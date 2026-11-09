@@ -279,3 +279,10 @@ test('the lightweight startup request excludes imported gatherings and archive q
   assert.equal(queries.some(sql => sql.includes('discord_archive_notes')), false);
   assert.ok(queries.some(sql => sql.includes('WHERE imported = 0')));
 });
+
+test('activity details persist for each category while mixed activities omit them', () => {
+  const base = { date: '2026-10-23', location: 'Studio', attendance };
+  assert.equal(validateGathering({ ...base, activity: 'Board games', game: 'Star Realms' }, members.map(m => m.id)).game, 'Star Realms');
+  assert.equal(validateGathering({ ...base, activity: 'Mixed Activities', game: 'Star Realms' }, members.map(m => m.id)).game, '');
+  assert.equal(validateGathering({ ...base, activity: 'Poker', game: '' }, members.map(m => m.id)).game, '');
+});

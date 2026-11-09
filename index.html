@@ -814,23 +814,17 @@ button.mx-label:hover{color:var(--am-lt)}
               <option value="Other">Other…</option>
             </select>
           </label>
-          <sc-if value="{{isVideoGames}}" hint-placeholder-val="{{ false }}">
-            <label class="event-field">Video game
-              <select class="detail-select" value="{{form.gameChoice}}" sc-camel-on-change="{{setGameChoice}}" aria-label="Video game" data-field="game">
-                <option value="">Choose game</option>
-                <option value="War Dogs">War Dogs</option>
-                <option value="Counter-Strike 2">Counter-Strike 2</option>
-                <option value="Minecraft">Minecraft</option>
-                <option value="Other">Other…</option>
-              </select>
+          <sc-if value="{{showActivityDetail}}" hint-placeholder-val="{{ false }}">
+            <label class="event-field">{{detailLabel}}
+              <input class="detail-select" type="text" list="activity-details" value="{{form.gameChoice}}" sc-camel-on-change="{{setGameChoice}}" placeholder="Choose or enter details" autocomplete="off" aria-label="{{detailLabel}}" data-field="game">
+              <datalist id="activity-details">
+                <sc-for list="{{detailOptions}}" as="option" hint-placeholder-count="0"><option value="{{option.name}}"></option></sc-for>
+              </datalist>
             </label>
           </sc-if>
         </div>
         <sc-if value="{{isLocationOther}}" hint-placeholder-val="{{ false }}">
           <input class="detail-custom" type="text" value="{{form.locationOther}}" placeholder="Enter location" autocomplete="off" sc-camel-on-change="{{setLocationOther}}" aria-label="Custom location" data-field="location-other">
-        </sc-if>
-        <sc-if value="{{isGameOther}}" hint-placeholder-val="{{ false }}">
-          <input class="detail-custom" type="text" value="{{form.gameOther}}" placeholder="Enter game" autocomplete="off" sc-camel-on-change="{{setGameOther}}" aria-label="Custom game" data-field="game-other">
         </sc-if>
         <sc-if value="{{dup}}" hint-placeholder-val="{{ false }}">
           <div class="dup" role="alert">
@@ -1465,6 +1459,9 @@ const ACTIONS = {
     if (p.field === 'activity' && /^war\s*dogs$/i.test(String(p.value).trim())) {
       return { patch: { form: { ...S.form, activity: 'Video Games', gameChoice: 'War Dogs' } } };
     }
+    if (p.field === 'activity' && String(p.value).trim().toLowerCase() !== S.form.activity.trim().toLowerCase()) {
+      return { patch: { form: { ...S.form, activity: p.value, gameChoice: '', gameOther: '' } } };
+    }
     return { patch: { form: { ...S.form, [p.field]: p.value } } };
   },
   setAttendance: (S, p) => ({ patch: { form: { ...S.form, att: { ...S.form.att, [p.id]: p.value } } } }),
@@ -1476,11 +1473,10 @@ const ACTIONS = {
   startEdit: (S, p) => {
     const s = currentSeason(S).sessions.find((x) => x.id === p.id);
     if (!s) return {};
-    const gameIsPreset = GAME_OPTIONS.includes(s.game) && s.game !== 'Other';
     const locationIsPreset = LOCATION_OPTIONS.includes(s.location) && s.location !== 'Other';
     return { patch: { view: 'record', confirmDel: false, form: {
       editId: s.id, date: s.date, activity: s.activity,
-      gameChoice: s.game ? (gameIsPreset ? s.game : 'Other') : '', gameOther: s.game && !gameIsPreset ? s.game : '',
+      gameChoice: s.game || '', gameOther: '',
       locationChoice: s.location ? (locationIsPreset ? s.location : 'Other') : '', locationOther: s.location && !locationIsPreset ? s.location : '',
       notes: s.notes || '', att: { ...s.att }
     } } };
@@ -1492,7 +1488,7 @@ const ACTIONS = {
     if (!isFormComplete(f) || findDuplicate(currentSeason(S), f)) return {};
     const id = f.editId || S.nextId + 1;
     const activity = f.activity.trim();
-    const session = { id: id, date: f.date, activity: activity, game: activity.toLowerCase() === 'video games' ? selectedGame(f) : '', location: selectedLocation(f), notes: f.notes.trim(), att: { ...f.att }, attendanceComplete: true };
+    const session = { id: id, date: f.date, activity: activity, game: activity.toLowerCase() === 'mixed activities' ? '' : selectedGame(f), location: selectedLocation(f), notes: f.notes.trim(), att: { ...f.att }, attendanceComplete: true };
     const seasons = mapCurrent(S, (s) => ({ ...s, sessions: f.editId ? s.sessions.map((x) => (x.id === id ? session : x)) : [...s.sessions, session] }));
     const C = computeSeason(seasons.find((s) => !s.closed));
     const row = C.rows.find((r) => r.s.id === id);
@@ -1721,7 +1717,7 @@ function sessionRow(ctx, bind, r) {
   const allHere = r.present === MEMBERS.length;
   const orderedOutcomes = [...r.outcomes].sort((a, b) => a.name.localeCompare(b.name));
   const away = orderedOutcomes.filter((o) => !o.here).map((o) => o.name + (o.beer ? ' (beer earned)' : ''));
-  const eventMeta = [r.s.activity.toLowerCase() === 'video games' ? r.s.game : '', r.s.location].filter(Boolean).join(' · ');
+  const eventMeta = [r.s.game, r.s.location].filter(Boolean).join(' · ');
   return {
     ...eventShareView(ctx.S, r.s.id, false, bind),
     isRow: true, isHead: false, label: '', id: r.s.id, wd: d.wd, d: d.d, mo: d.mo, when: d.when,
@@ -1874,9 +1870,16 @@ const SELECTORS = {
     const isEditing = !!f.editId;
     const activityKey = f.activity.trim().toLowerCase();
     const isVideoGames = activityKey === 'video games';
+    const showActivityDetail = !!activityKey && activityKey !== 'mixed activities';
+    const savedDetails = S.seasons.flatMap((season) => season.sessions).concat(S.discordEvents || [])
+      .filter((event) => String(event.activity || '').trim().toLowerCase() === activityKey)
+      .map((event) => String(event.game || '').trim()).filter(Boolean);
+    const detailNames = [...(isVideoGames ? GAME_OPTIONS.filter((name) => name !== 'Other') : []), ...savedDetails];
+    const seenDetails = new Set();
+    const detailOptions = detailNames.filter((name) => { const key = name.toLowerCase(); if (seenDetails.has(key)) return false; seenDetails.add(key); return true; }).sort((a, b) => a.localeCompare(b)).map((name) => ({ name }));
     return {
       form: f, isEditing: isEditing, recTitle: isEditing ? 'Edit gathering' : 'New gathering',
-      isVideoGames: isVideoGames, isGameOther: isVideoGames && f.gameChoice === 'Other', isLocationOther: f.locationChoice === 'Other',
+      showActivityDetail: showActivityDetail, detailOptions: detailOptions, detailLabel: isVideoGames ? 'Video game' : 'Details', isLocationOther: f.locationChoice === 'Other',
       cancelEdit: bind('cancelEdit'),
       actChips: names.map((a) => {
         const on = activityKey === a.toLowerCase();
@@ -2269,7 +2272,7 @@ class Component extends DCLogic {
       body = {
         date: f.date,
         activity: f.activity,
-        game: f.activity.trim().toLowerCase() === 'video games' ? selectedGame(f) : '',
+        game: f.activity.trim().toLowerCase() === 'mixed activities' ? '' : selectedGame(f),
         location: selectedLocation(f),
         notes: f.notes,
         attendance: f.att

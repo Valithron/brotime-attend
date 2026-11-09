@@ -246,3 +246,23 @@ test('saved attendance renders immediately, then fresh server results replace it
   clearTimeout(component._shareTimer);
   clearTimeout(component._toastTimer);
 });
+
+test('saved details are offered only for their activity and mixed activities have no detail field', () => {
+  const context = makeContext();
+  const state = context.initialState(false);
+  state.seasons[0].sessions = [
+    session(5, '2026-09-01', { id: 1, activity: 'Board games', game: 'Star Realms' }),
+    session(5, '2026-09-08', { id: 2, activity: 'Video Games', game: 'Minecraft' })
+  ];
+  state.form.activity = 'Board games';
+  let view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
+  assert.equal(view.showActivityDetail, true);
+  assert.deepEqual(Array.from(view.detailOptions, item => item.name), ['Star Realms']);
+  state.form.activity = 'Video Games';
+  view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
+  assert.ok(Array.from(view.detailOptions, item => item.name).includes('Minecraft'));
+  assert.ok(!Array.from(view.detailOptions, item => item.name).includes('Star Realms'));
+  state.form.activity = 'Mixed Activities';
+  view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
+  assert.equal(view.showActivityDetail, false);
+});

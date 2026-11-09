@@ -157,7 +157,7 @@ class Component extends DCLogic {
       body = {
         date: f.date,
         activity: f.activity,
-        game: f.activity.trim().toLowerCase() === 'video games' ? selectedGame(f) : '',
+        game: f.activity.trim().toLowerCase() === 'mixed activities' ? '' : selectedGame(f),
         location: selectedLocation(f),
         notes: f.notes,
         attendance: f.att

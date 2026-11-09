@@ -34,6 +34,9 @@ const ACTIONS = {
     if (p.field === 'activity' && /^war\s*dogs$/i.test(String(p.value).trim())) {
       return { patch: { form: { ...S.form, activity: 'Video Games', gameChoice: 'War Dogs' } } };
     }
+    if (p.field === 'activity' && String(p.value).trim().toLowerCase() !== S.form.activity.trim().toLowerCase()) {
+      return { patch: { form: { ...S.form, activity: p.value, gameChoice: '', gameOther: '' } } };
+    }
     return { patch: { form: { ...S.form, [p.field]: p.value } } };
   },
   setAttendance: (S, p) => ({ patch: { form: { ...S.form, att: { ...S.form.att, [p.id]: p.value } } } }),
@@ -45,11 +48,10 @@ const ACTIONS = {
   startEdit: (S, p) => {
     const s = currentSeason(S).sessions.find((x) => x.id === p.id);
     if (!s) return {};
-    const gameIsPreset = GAME_OPTIONS.includes(s.game) && s.game !== 'Other';
     const locationIsPreset = LOCATION_OPTIONS.includes(s.location) && s.location !== 'Other';
     return { patch: { view: 'record', confirmDel: false, form: {
       editId: s.id, date: s.date, activity: s.activity,
-      gameChoice: s.game ? (gameIsPreset ? s.game : 'Other') : '', gameOther: s.game && !gameIsPreset ? s.game : '',
+      gameChoice: s.game || '', gameOther: '',
       locationChoice: s.location ? (locationIsPreset ? s.location : 'Other') : '', locationOther: s.location && !locationIsPreset ? s.location : '',
       notes: s.notes || '', att: { ...s.att }
     } } };
@@ -61,7 +63,7 @@ const ACTIONS = {
     if (!isFormComplete(f) || findDuplicate(currentSeason(S), f)) return {};
     const id = f.editId || S.nextId + 1;
     const activity = f.activity.trim();
-    const session = { id: id, date: f.date, activity: activity, game: activity.toLowerCase() === 'video games' ? selectedGame(f) : '', location: selectedLocation(f), notes: f.notes.trim(), att: { ...f.att }, attendanceComplete: true };
+    const session = { id: id, date: f.date, activity: activity, game: activity.toLowerCase() === 'mixed activities' ? '' : selectedGame(f), location: selectedLocation(f), notes: f.notes.trim(), att: { ...f.att }, attendanceComplete: true };
     const seasons = mapCurrent(S, (s) => ({ ...s, sessions: f.editId ? s.sessions.map((x) => (x.id === id ? session : x)) : [...s.sessions, session] }));
     const C = computeSeason(seasons.find((s) => !s.closed));
     const row = C.rows.find((r) => r.s.id === id);

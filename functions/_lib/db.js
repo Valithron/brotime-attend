@@ -154,5 +154,5 @@ export function validateGathering(body, memberIds) {
     attendance[id] = body.attendance[id];
   }
   if (Object.keys(body.attendance).length !== memberIds.length) throw new ApiError(400, "Attendance data contains an unknown member.");
-  return { date, activity, game: activity.toLowerCase() === "video games" ? game : "", location, notes, attendance };
+  return { date, activity, game: activity.toLowerCase() === "mixed activities" ? "" : game, location, notes, attendance };
 }

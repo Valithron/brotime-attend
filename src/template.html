@@ -242,23 +242,17 @@
               <option value="Other">Other…</option>
             </select>
           </label>
-          <sc-if value="{{isVideoGames}}" hint-placeholder-val="{{ false }}">
-            <label class="event-field">Video game
-              <select class="detail-select" value="{{form.gameChoice}}" sc-camel-on-change="{{setGameChoice}}" aria-label="Video game" data-field="game">
-                <option value="">Choose game</option>
-                <option value="War Dogs">War Dogs</option>
-                <option value="Counter-Strike 2">Counter-Strike 2</option>
-                <option value="Minecraft">Minecraft</option>
-                <option value="Other">Other…</option>
-              </select>
+          <sc-if value="{{showActivityDetail}}" hint-placeholder-val="{{ false }}">
+            <label class="event-field">{{detailLabel}}
+              <input class="detail-select" type="text" list="activity-details" value="{{form.gameChoice}}" sc-camel-on-change="{{setGameChoice}}" placeholder="Choose or enter details" autocomplete="off" aria-label="{{detailLabel}}" data-field="game">
+              <datalist id="activity-details">
+                <sc-for list="{{detailOptions}}" as="option" hint-placeholder-count="0"><option value="{{option.name}}"></option></sc-for>
+              </datalist>
             </label>
           </sc-if>
         </div>
         <sc-if value="{{isLocationOther}}" hint-placeholder-val="{{ false }}">
           <input class="detail-custom" type="text" value="{{form.locationOther}}" placeholder="Enter location" autocomplete="off" sc-camel-on-change="{{setLocationOther}}" aria-label="Custom location" data-field="location-other">
-        </sc-if>
-        <sc-if value="{{isGameOther}}" hint-placeholder-val="{{ false }}">
-          <input class="detail-custom" type="text" value="{{form.gameOther}}" placeholder="Enter game" autocomplete="off" sc-camel-on-change="{{setGameOther}}" aria-label="Custom game" data-field="game-other">
         </sc-if>
         <sc-if value="{{dup}}" hint-placeholder-val="{{ false }}">
           <div class="dup" role="alert">
