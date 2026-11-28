@@ -266,13 +266,14 @@ class Component extends DCLogic {
     let body = null;
     if (name === 'saveGathering') {
       const f = S.form;
+      const activity = normalizeActivity(f.activity);
       url = f.editId == null ? '/api/gatherings' : '/api/gatherings/' + encodeURIComponent(f.editId);
       method = f.editId == null ? 'POST' : 'PUT';
       body = {
         date: f.date,
-        activity: f.activity,
-        game: f.activity.trim().toLowerCase() === 'mixed activities' ? '' : selectedGame(f),
-        location: selectedLocation(f),
+        activity: activity,
+        game: activity.toLowerCase() === 'mixed activities' ? '' : selectedGame(f, S.seasons),
+        location: selectedLocation(f, S.seasons),
         notes: f.notes,
         attendance: f.att
       };

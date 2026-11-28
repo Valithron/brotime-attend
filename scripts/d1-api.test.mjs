@@ -280,11 +280,17 @@ test('the lightweight startup request excludes imported gatherings and archive q
   assert.ok(queries.some(sql => sql.includes('WHERE imported = 0')));
 });
 
-test('activity details persist for each category while mixed activities omit them', () => {
+test('activity details are required and Title Case categories normalize while Mixed Activities omits details', () => {
   const base = { date: '2026-10-23', location: 'Studio', attendance };
-  assert.equal(validateGathering({ ...base, activity: 'Board games', game: 'Star Realms' }, members.map(m => m.id)).game, 'Star Realms');
-  assert.equal(validateGathering({ ...base, activity: 'Mixed Activities', game: 'Star Realms' }, members.map(m => m.id)).game, '');
-  assert.equal(validateGathering({ ...base, activity: 'Poker', game: '' }, members.map(m => m.id)).game, '');
+  const board = validateGathering({ ...base, activity: 'board games', game: 'Star Realms' }, members.map(m => m.id));
+  assert.equal(board.activity, 'Board Games');
+  assert.equal(board.game, 'Star Realms');
+  const movie = validateGathering({ ...base, activity: 'movie night', game: 'Dune 1' }, members.map(m => m.id));
+  assert.equal(movie.activity, 'Movie Night');
+  const mixed = validateGathering({ ...base, activity: 'mixed activities', game: 'Star Realms' }, members.map(m => m.id));
+  assert.equal(mixed.activity, 'Mixed Activities');
+  assert.equal(mixed.game, '');
+  assert.throws(() => validateGathering({ ...base, activity: 'Poker', game: '' }, members.map(m => m.id)), (error) => error instanceof ApiError && error.status === 400);
 });
 
 test('beer payment accepts a valid local paidOn date and rejects invalid dates', async () => {
@@ -394,7 +400,7 @@ test("when EDIT_PIN is configured, reads stay public while writes require a vali
     request: new Request("https://brotime719.com/api/gatherings", {
       method: "POST",
       headers: { origin: "https://brotime719.com", cookie: cookiePair, "content-type": "application/json" },
-      body: JSON.stringify({ date: "2026-11-28", activity: "Poker", location: "Studio", attendance })
+      body: JSON.stringify({ date: "2026-11-28", activity: "Poker", game: "Texas Hold'em", location: "Studio", attendance })
     }),
     env: pinEnv
   });
@@ -405,7 +411,7 @@ test("when EDIT_PIN is configured, reads stay public while writes require a vali
     request: new Request("https://brotime719.com/api/gatherings", {
       method: "POST",
       headers: { origin: "https://brotime719.com", cookie: cookiePair, "content-type": "application/json" },
-      body: JSON.stringify({ date: "2026-11-28", activity: "Poker", location: "Studio", attendance })
+      body: JSON.stringify({ date: "2026-11-28", activity: "Poker", game: "Texas Hold'em", location: "Studio", attendance })
     }),
     env: { DB: db, EDIT_PIN: "9999" }
   });

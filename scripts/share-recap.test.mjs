@@ -247,29 +247,75 @@ test('saved attendance renders immediately, then fresh server results replace it
   clearTimeout(component._toastTimer);
 });
 
-test('saved details are offered only for their activity and mixed activities have no detail field', () => {
+test('live-only dropdowns grow organically from saved write-ins without archive bleed-in or hardcoded game presets', () => {
   const context = makeContext();
   const state = context.initialState(false);
-  state.seasons[0].sessions = [
-    session(5, '2026-09-01', { id: 1, activity: 'Board games', game: 'Star Realms' }),
-    session(5, '2026-09-08', { id: 2, activity: 'Video Games', game: 'Minecraft' })
+  state.seasons = [
+    {
+      id: 1, name: '2026', closed: false, imported: false,
+      sessions: [
+        session(5, '2026-09-01', { id: 1, activity: 'Board Games', game: 'Pummel Party', location: "Adam's House" }),
+        session(5, '2026-09-08', { id: 2, activity: 'Video Games', game: 'Wardogs', location: 'Aviary' })
+      ],
+      paid: { s: [], a: [], j: [], n: [], i: [] }
+    },
+    {
+      id: 2, name: '2025', closed: true, imported: true,
+      sessions: [
+        session(5, '2025-07-06', { id: 99, activity: 'Billiards', game: '8-Ball', location: 'Old Bar' })
+      ],
+      paid: { s: [], a: [], j: [], n: [], i: [] }
+    }
   ];
-  state.form.activity = 'Board games';
+  state.discordEvents = [
+    { id: 100, date: '2025-07-06', activity: 'Video Games', game: 'Escape from Tarkov', location: 'Discord' }
+  ];
+
+  // Board Games shows only live Board Games details + live locations (including custom Aviary, excluding archive Old Bar)
+  state.form.activity = 'Board Games';
   let view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
   assert.equal(view.showActivityDetail, true);
-  assert.deepEqual(Array.from(view.detailOptions, item => item.name), ['Star Realms']);
+  assert.equal(view.detailLabel, 'Board game');
+  assert.deepEqual(Array.from(view.detailOptions, item => item.name), ['Pummel Party']);
+  assert.ok(Array.from(view.locationOptions, item => item.name).includes('Aviary'));
+  assert.ok(!Array.from(view.locationOptions, item => item.name).includes('Old Bar'));
+  assert.ok(!Array.from(view.actChips, item => item.name).includes('Billiards'));
+
+  // Video Games shows only live Wardogs (no hardcoded CS2/Minecraft, no archive Tarkov)
   state.form.activity = 'Video Games';
   view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
-  assert.ok(Array.from(view.detailOptions, item => item.name).includes('Minecraft'));
-  assert.ok(!Array.from(view.detailOptions, item => item.name).includes('Star Realms'));
+  assert.deepEqual(Array.from(view.detailOptions, item => item.name), ['Wardogs']);
+
+  // Picking Other reveals the write-in input and requires text before Save is enabled
+  state.form.gameChoice = 'Other';
+  state.form.gameOther = '';
+  state.form.locationChoice = 'Other';
+  state.form.locationOther = '';
+  state.form.att = { a: true, i: true, j: true, n: true, s: true };
+  view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
+  assert.equal(view.isDetailOther, true);
+  assert.equal(view.isLocationOther, true);
+  assert.equal(view.cantSave, true);
+
+  state.form.gameOther = 'Tarkov';
+  state.form.locationOther = 'Topgolf';
+  view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
+  assert.equal(view.cantSave, false);
+
+  // Mixed Activities has no detail dropdown and does not require a detail
   state.form.activity = 'Mixed Activities';
+  state.form.gameChoice = '';
+  state.form.gameOther = '';
   view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
   assert.equal(view.showActivityDetail, false);
+  assert.equal(view.cantSave, false);
 });
 
-test('selectedGame preserves literal Other, strikesBefore orders same-day edits, and beer-earned toast fires on save', async () => {
+test('selectedGame handles Other write-in, strikesBefore orders same-day edits, and beer-earned toast fires on save', async () => {
   const context = makeContext();
-  assert.equal(context.selectedGame({ gameChoice: 'Other', gameOther: '' }), 'Other');
+  assert.equal(context.selectedGame({ gameChoice: 'Other', gameOther: 'Helldivers' }), 'Helldivers');
+  assert.equal(context.selectedGame({ gameChoice: 'Other', gameOther: 'War Dogs' }), 'Wardogs');
+  assert.equal(context.selectedGame({ gameChoice: 'Other', gameOther: '' }), '');
 
   const sameDaySeason = {
     sessions: [
@@ -295,7 +341,7 @@ test('selectedGame preserves literal Other, strikesBefore orders same-day edits,
   component.state = {
     ...liveCtx.initialState(false),
     seasons: [{ id: 1, name: '2026', closed: false, imported: false, sessions: prior, paid: { s: [], a: [], j: [], n: [], i: [] } }],
-    form: { editId: null, date: '2026-09-29', activity: 'Poker', gameChoice: '', gameOther: '', locationChoice: 'Studio', locationOther: '', notes: '', att: fifth.att }
+    form: { editId: null, date: '2026-09-29', activity: 'Poker', gameChoice: 'Other', gameOther: "Texas Hold'em", locationChoice: 'Studio', locationOther: '', notes: '', att: fifth.att }
   };
   await component.persistAction('saveGathering', {});
   assert.equal(component.state.toast.text, 'Adam earned a beer');

@@ -133,6 +133,20 @@ export function validDate(value) {
   return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
 }
 
+const CANONICAL_ACTIVITIES = {
+  "video games": "Video Games",
+  "board games": "Board Games",
+  "disc golf": "Disc Golf",
+  "movie night": "Movie Night",
+  "mixed activities": "Mixed Activities",
+  poker: "Poker"
+};
+
+export function normalizeActivity(value) {
+  const trimmed = typeof value === "string" ? value.trim() : "";
+  return CANONICAL_ACTIVITIES[trimmed.toLowerCase()] || trimmed;
+}
+
 export function normalizeGame(value) {
   const trimmed = typeof value === "string" ? value.trim() : "";
   if (/^war\s*dogs$/i.test(trimmed)) return "Wardogs";
@@ -142,7 +156,7 @@ export function normalizeGame(value) {
 export function validateGathering(body, memberIds) {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new ApiError(400, "Gathering data is required.");
   const date = body.date;
-  const activity = typeof body.activity === "string" ? body.activity.trim() : "";
+  const activity = normalizeActivity(body.activity);
   const game = normalizeGame(body.game);
   const location = typeof body.location === "string" ? body.location.trim() : "";
   const notes = typeof body.notes === "string" ? body.notes.trim() : "";
@@ -150,8 +164,13 @@ export function validateGathering(body, memberIds) {
   if (!activity || activity.length > 120) throw new ApiError(400, "Activity must be between 1 and 120 characters.");
   if (/^war\s*dogs$/i.test(activity)) throw new ApiError(400, "Choose Video Games as the category and Wardogs as the game.");
   if (!location || location.length > 120) throw new ApiError(400, "Choose a location up to 120 characters long.");
-  if (activity.toLowerCase() === "video games" && !game) throw new ApiError(400, "Choose the video game for this gathering.");
-  if (game.length > 120) throw new ApiError(400, "Game must be 120 characters or fewer.");
+  const isMixed = activity.toLowerCase() === "mixed activities";
+  if (!isMixed && !game) {
+    throw new ApiError(400, activity.toLowerCase() === "video games"
+      ? "Choose the video game for this gathering."
+      : "Choose the specific activity or details for this gathering.");
+  }
+  if (game.length > 120) throw new ApiError(400, "Details must be 120 characters or fewer.");
   if (notes.length > 500) throw new ApiError(400, "Notes must be 500 characters or fewer.");
   if (!body.attendance || typeof body.attendance !== "object" || Array.isArray(body.attendance)) throw new ApiError(400, "Attendance for every active member is required.");
   const attendance = {};
@@ -160,5 +179,5 @@ export function validateGathering(body, memberIds) {
     attendance[id] = body.attendance[id];
   }
   if (Object.keys(body.attendance).length !== memberIds.length) throw new ApiError(400, "Attendance data contains an unknown member.");
-  return { date, activity, game: activity.toLowerCase() === "mixed activities" ? "" : game, location, notes, attendance };
+  return { date, activity, game: isMixed ? "" : game, location, notes, attendance };
 }

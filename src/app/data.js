@@ -28,12 +28,12 @@ function demoSeasons() {
   archive.closed = true; archive.imported = true;
   archive.sessions = makeSessions([2024, 8, 8],
     ['11111', '10111', '11011', '11101', '01111', '11110', '10110', '11111', '11011', '01101'],
-    ['Video Games', 'Poker', 'Board games', 'Disc golf'], 1001, {});
+    ['Video Games', 'Poker', 'Board Games', 'Disc Golf'], 1001, {});
   const current = emptySeason('cur', String(new Date().getFullYear()));
   current.sessions = makeSessions([2026, 5, 21],
     ['11111', '11011', '10110', '11101', '01111', '11111', '10011', '11110', '01101', '11011',
      '00111', '10111', '10111', '11001', '01110', '11011', '11110', '01111'],
-    ['Video Games', 'Poker', 'Disc golf', 'Board games', 'Movie night', 'Video Games'], 1,
+    ['Video Games', 'Poker', 'Disc Golf', 'Board Games', 'Movie Night', 'Video Games'], 1,
     { 2: 'Rain delay, played inside', 10: 'Tournament night', 17: 'First snow' });
   current.paid.j = ['2026-10-04'];
   return [archive, current];

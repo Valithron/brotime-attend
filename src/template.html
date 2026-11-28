@@ -245,27 +245,25 @@
           <label class="event-field">Location
             <select class="detail-select" value="{{form.locationChoice}}" sc-camel-on-change="{{setLocationChoice}}" aria-label="Location" data-field="location">
               <option value="">Choose location</option>
-              <option value="Studio">Studio</option>
-              <option value="Sterling's House">Sterling's House</option>
-              <option value="Adam's House">Adam's House</option>
-              <option value="Julian's House">Julian's House</option>
-              <option value="Nathan's House">Nathan's House</option>
-              <option value="Isaiah's House">Isaiah's House</option>
-              <option value="Restaurant">Restaurant</option>
+              <sc-for list="{{locationOptions}}" as="opt" hint-placeholder-count="7"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
               <option value="Other">Other…</option>
             </select>
           </label>
           <sc-if value="{{showActivityDetail}}" hint-placeholder-val="{{ false }}">
             <label class="event-field">{{detailLabel}}
-              <input class="detail-select" type="text" list="activity-details" value="{{form.gameChoice}}" sc-camel-on-change="{{setGameChoice}}" placeholder="Choose or enter details" autocomplete="off" aria-label="{{detailLabel}}" data-field="game">
-              <datalist id="activity-details">
-                <sc-for list="{{detailOptions}}" as="option" hint-placeholder-count="0"><option value="{{option.name}}"></option></sc-for>
-              </datalist>
+              <select class="detail-select" value="{{form.gameChoice}}" sc-camel-on-change="{{setGameChoice}}" aria-label="{{detailLabel}}" data-field="game">
+                <option value="">{{detailPlaceholder}}</option>
+                <sc-for list="{{detailOptions}}" as="option" hint-placeholder-count="1"><option value="{{option.name}}">{{option.name}}</option></sc-for>
+                <option value="Other">Other…</option>
+              </select>
             </label>
           </sc-if>
         </div>
         <sc-if value="{{isLocationOther}}" hint-placeholder-val="{{ false }}">
           <input class="detail-custom" type="text" value="{{form.locationOther}}" placeholder="Enter location" autocomplete="off" sc-camel-on-change="{{setLocationOther}}" aria-label="Custom location" data-field="location-other">
+        </sc-if>
+        <sc-if value="{{isDetailOther}}" hint-placeholder-val="{{ false }}">
+          <input class="detail-custom" type="text" value="{{form.gameOther}}" placeholder="{{detailOtherPlaceholder}}" autocomplete="off" sc-camel-on-change="{{setGameOther}}" aria-label="Custom {{detailLabel}}" data-field="game-other">
         </sc-if>
         <sc-if value="{{dup}}" hint-placeholder-val="{{ false }}">
           <div class="dup" role="alert">

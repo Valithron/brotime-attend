@@ -355,24 +355,23 @@ const SELECTORS = {
         setP: bind('setAttendance', { id: m.id, value: true }), setA: bind('setAttendance', { id: m.id, value: false })
       };
     });
-    const names = DEFAULT_ACTIVITIES.slice();
-    S.seasons.forEach((s) => s.sessions.forEach((x) => { if (names.indexOf(x.activity) < 0) names.push(x.activity); }));
+    const names = liveActivitiesFor(S.seasons);
     const dupS = findDuplicate(ctx.season, f);
     const tally = { p: 0, a: 0, u: 0 };
     MEMBERS.forEach((m) => { const v = f.att[m.id]; if (v === true) tally.p++; else if (v === false) tally.a++; else tally.u++; });
     const isEditing = !!f.editId;
-    const activityKey = f.activity.trim().toLowerCase();
-    const isVideoGames = activityKey === 'video games';
+    const activityKey = normalizeActivity(f.activity).toLowerCase();
     const showActivityDetail = !!activityKey && activityKey !== 'mixed activities';
-    const savedDetails = S.seasons.flatMap((season) => season.sessions).concat(S.discordEvents || [])
-      .filter((event) => String(event.activity || '').trim().toLowerCase() === activityKey)
-      .map((event) => normalizeGame(event.game || '')).filter(Boolean);
-    const detailNames = [...(isVideoGames ? GAME_OPTIONS.filter((name) => name !== 'Other') : []), ...savedDetails];
-    const seenDetails = new Set();
-    const detailOptions = detailNames.filter((name) => { const key = name.toLowerCase(); if (seenDetails.has(key)) return false; seenDetails.add(key); return true; }).sort((a, b) => a.localeCompare(b)).map((name) => ({ name }));
+    const detailMeta = detailMetaFor(f.activity);
+    const locationOptions = liveLocationsFor(S.seasons).map((name) => ({ name }));
+    const detailOptions = liveDetailsFor(S.seasons, f.activity).map((name) => ({ name }));
     return {
       form: f, isEditing: isEditing, recTitle: isEditing ? 'Edit gathering' : 'New gathering',
-      showActivityDetail: showActivityDetail, detailOptions: detailOptions, detailLabel: isVideoGames ? 'Video game' : 'Details', isLocationOther: f.locationChoice === 'Other',
+      locationOptions: locationOptions,
+      showActivityDetail: showActivityDetail, detailOptions: detailOptions,
+      detailLabel: detailMeta.label, detailPlaceholder: detailMeta.choose, detailOtherPlaceholder: detailMeta.enter,
+      isLocationOther: f.locationChoice === 'Other',
+      isDetailOther: showActivityDetail && f.gameChoice === 'Other',
       cancelEdit: bind('cancelEdit'),
       actChips: names.map((a) => {
         const on = activityKey === a.toLowerCase();

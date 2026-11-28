@@ -829,27 +829,25 @@ button.mx-label:hover{color:var(--am-lt)}
           <label class="event-field">Location
             <select class="detail-select" value="{{form.locationChoice}}" sc-camel-on-change="{{setLocationChoice}}" aria-label="Location" data-field="location">
               <option value="">Choose location</option>
-              <option value="Studio">Studio</option>
-              <option value="Sterling's House">Sterling's House</option>
-              <option value="Adam's House">Adam's House</option>
-              <option value="Julian's House">Julian's House</option>
-              <option value="Nathan's House">Nathan's House</option>
-              <option value="Isaiah's House">Isaiah's House</option>
-              <option value="Restaurant">Restaurant</option>
+              <sc-for list="{{locationOptions}}" as="opt" hint-placeholder-count="7"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
               <option value="Other">Other…</option>
             </select>
           </label>
           <sc-if value="{{showActivityDetail}}" hint-placeholder-val="{{ false }}">
             <label class="event-field">{{detailLabel}}
-              <input class="detail-select" type="text" list="activity-details" value="{{form.gameChoice}}" sc-camel-on-change="{{setGameChoice}}" placeholder="Choose or enter details" autocomplete="off" aria-label="{{detailLabel}}" data-field="game">
-              <datalist id="activity-details">
-                <sc-for list="{{detailOptions}}" as="option" hint-placeholder-count="0"><option value="{{option.name}}"></option></sc-for>
-              </datalist>
+              <select class="detail-select" value="{{form.gameChoice}}" sc-camel-on-change="{{setGameChoice}}" aria-label="{{detailLabel}}" data-field="game">
+                <option value="">{{detailPlaceholder}}</option>
+                <sc-for list="{{detailOptions}}" as="option" hint-placeholder-count="1"><option value="{{option.name}}">{{option.name}}</option></sc-for>
+                <option value="Other">Other…</option>
+              </select>
             </label>
           </sc-if>
         </div>
         <sc-if value="{{isLocationOther}}" hint-placeholder-val="{{ false }}">
           <input class="detail-custom" type="text" value="{{form.locationOther}}" placeholder="Enter location" autocomplete="off" sc-camel-on-change="{{setLocationOther}}" aria-label="Custom location" data-field="location-other">
+        </sc-if>
+        <sc-if value="{{isDetailOther}}" hint-placeholder-val="{{ false }}">
+          <input class="detail-custom" type="text" value="{{form.gameOther}}" placeholder="{{detailOtherPlaceholder}}" autocomplete="off" sc-camel-on-change="{{setGameOther}}" aria-label="Custom {{detailLabel}}" data-field="game-other">
         </sc-if>
         <sc-if value="{{dup}}" hint-placeholder-val="{{ false }}">
           <div class="dup" role="alert">
@@ -1318,9 +1316,15 @@ const MEMBERS = [
 /* Keep the canonical data order above for imported masks and calculations.
    Every people-facing list uses this alphabetical display order instead. */
 const DISPLAY_MEMBERS = [...MEMBERS].sort((a, b) => a.name.localeCompare(b.name));
-const DEFAULT_ACTIVITIES = ['Video Games', 'Poker', 'Disc golf', 'Board games', 'Movie night'];
-const GAME_OPTIONS = ['Wardogs', 'Counter-Strike 2', 'Minecraft', 'Other'];
-const LOCATION_OPTIONS = ['Studio', "Sterling's House", "Adam's House", "Julian's House", "Nathan's House", "Isaiah's House", 'Restaurant', 'Other'];
+const DEFAULT_ACTIVITIES = ['Video Games', 'Poker', 'Disc Golf', 'Board Games', 'Movie Night'];
+const LOCATION_OPTIONS = ['Studio', "Sterling's House", "Adam's House", "Julian's House", "Nathan's House", "Isaiah's House", 'Restaurant'];
+const DETAIL_META = {
+  'video games': { label: 'Video game', choose: 'Choose video game', enter: 'Enter video game' },
+  'board games': { label: 'Board game', choose: 'Choose board game', enter: 'Enter board game' },
+  'movie night': { label: 'Movie', choose: 'Choose movie', enter: 'Enter movie' },
+  'disc golf': { label: 'Course', choose: 'Choose course', enter: 'Enter course' },
+  poker: { label: 'Poker game', choose: 'Choose poker game', enter: 'Enter poker game' }
+};
 const GLASS_INNER = 116; // liquid column height in the glass svg (user units)
 
 
@@ -1405,23 +1409,115 @@ function findDuplicate(season, form) {
   return season.sessions.find((x) => x.id !== form.editId && x.date === form.date && x.activity.trim().toLowerCase() === a) || null;
 }
 
+const CANONICAL_ACTIVITIES = {
+  'video games': 'Video Games',
+  'board games': 'Board Games',
+  'disc golf': 'Disc Golf',
+  'movie night': 'Movie Night',
+  'mixed activities': 'Mixed Activities',
+  poker: 'Poker'
+};
+
+function normalizeActivity(value) {
+  const trimmed = String(value || '').trim();
+  return CANONICAL_ACTIVITIES[trimmed.toLowerCase()] || trimmed;
+}
+
 function normalizeGame(value) {
   const trimmed = String(value || '').trim();
   if (/^war\s*dogs$/i.test(trimmed)) return 'Wardogs';
   return trimmed;
 }
 
-function selectedGame(form) {
-  return normalizeGame(form.gameChoice);
+function liveSessionsOf(seasons) {
+  return (seasons || []).filter((s) => !s.imported).flatMap((s) => s.sessions || []);
 }
 
-function selectedLocation(form) {
-  return form.locationChoice === 'Other' ? String(form.locationOther || '').trim() : String(form.locationChoice || '').trim();
+function matchCanonicalOption(options, value) {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) return '';
+  const key = trimmed.toLowerCase();
+  const hit = options.find((opt) => opt.toLowerCase() === key);
+  return hit || trimmed;
+}
+
+function liveActivitiesFor(seasons) {
+  const seen = new Set();
+  const out = [];
+  const push = (name) => {
+    const clean = normalizeActivity(name);
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(clean);
+  };
+  DEFAULT_ACTIVITIES.forEach(push);
+  liveSessionsOf(seasons).forEach((event) => push(event.activity));
+  return out;
+}
+
+function liveLocationsFor(seasons) {
+  const seen = new Set();
+  const presets = [];
+  LOCATION_OPTIONS.forEach((name) => {
+    const clean = String(name || '').trim();
+    if (!clean || clean === 'Other') return;
+    seen.add(clean.toLowerCase());
+    presets.push(clean);
+  });
+  const extras = [];
+  liveSessionsOf(seasons).forEach((event) => {
+    const clean = String(event.location || '').trim();
+    if (!clean || clean.toLowerCase() === 'other') return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    extras.push(clean);
+  });
+  extras.sort((a, b) => a.localeCompare(b));
+  return [...presets, ...extras];
+}
+
+function liveDetailsFor(seasons, activity) {
+  const activityKey = normalizeActivity(activity).toLowerCase();
+  if (!activityKey || activityKey === 'mixed activities') return [];
+  const seen = new Set();
+  const out = [];
+  liveSessionsOf(seasons).forEach((event) => {
+    if (normalizeActivity(event.activity).toLowerCase() !== activityKey) return;
+    const clean = normalizeGame(event.game || '');
+    if (!clean || clean.toLowerCase() === 'other') return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(clean);
+  });
+  out.sort((a, b) => a.localeCompare(b));
+  return out;
+}
+
+function detailMetaFor(activity) {
+  const key = normalizeActivity(activity).toLowerCase();
+  return DETAIL_META[key] || { label: 'Details', choose: 'Choose details', enter: 'Enter details' };
+}
+
+function selectedGame(form, seasons) {
+  const raw = form.gameChoice === 'Other' ? form.gameOther : form.gameChoice;
+  const clean = normalizeGame(raw);
+  return seasons ? matchCanonicalOption(liveDetailsFor(seasons, form.activity), clean) : clean;
+}
+
+function selectedLocation(form, seasons) {
+  const raw = form.locationChoice === 'Other' ? form.locationOther : form.locationChoice;
+  const clean = String(raw || '').trim();
+  return seasons ? matchCanonicalOption(liveLocationsFor(seasons), clean) : clean;
 }
 
 function isFormComplete(form) {
-  const isVideoGames = form.activity.trim().toLowerCase() === 'video games';
-  return MEMBERS.every((m) => form.att[m.id] !== undefined) && !!form.date && !!form.activity.trim() && !!selectedLocation(form) && (!isVideoGames || !!selectedGame(form));
+  const activity = normalizeActivity(form.activity);
+  const isMixed = activity.toLowerCase() === 'mixed activities';
+  return MEMBERS.every((m) => form.att[m.id] !== undefined) && !!form.date && !!activity && !!selectedLocation(form) && (isMixed || !!selectedGame(form));
 }
 
 
@@ -1455,12 +1551,12 @@ function demoSeasons() {
   archive.closed = true; archive.imported = true;
   archive.sessions = makeSessions([2024, 8, 8],
     ['11111', '10111', '11011', '11101', '01111', '11110', '10110', '11111', '11011', '01101'],
-    ['Video Games', 'Poker', 'Board games', 'Disc golf'], 1001, {});
+    ['Video Games', 'Poker', 'Board Games', 'Disc Golf'], 1001, {});
   const current = emptySeason('cur', String(new Date().getFullYear()));
   current.sessions = makeSessions([2026, 5, 21],
     ['11111', '11011', '10110', '11101', '01111', '11111', '10011', '11110', '01101', '11011',
      '00111', '10111', '10111', '11001', '01110', '11011', '11110', '01111'],
-    ['Video Games', 'Poker', 'Disc golf', 'Board games', 'Movie night', 'Video Games'], 1,
+    ['Video Games', 'Poker', 'Disc Golf', 'Board Games', 'Movie Night', 'Video Games'], 1,
     { 2: 'Rain delay, played inside', 10: 'Tournament night', 17: 'First snow' });
   current.paid.j = ['2026-10-04'];
   return [archive, current];
@@ -1516,10 +1612,18 @@ const ACTIONS = {
 
   setField: (S, p) => {
     if (p.field === 'activity' && /^war\s*dogs$/i.test(String(p.value).trim())) {
-      return { patch: { form: { ...S.form, activity: 'Video Games', gameChoice: 'Wardogs' } } };
+      const existing = liveDetailsFor(S.seasons, 'Video Games');
+      const hasWardogs = existing.some((name) => name.toLowerCase() === 'wardogs');
+      return { patch: { form: { ...S.form, activity: 'Video Games', gameChoice: hasWardogs ? 'Wardogs' : 'Other', gameOther: hasWardogs ? '' : 'Wardogs' } } };
     }
     if (p.field === 'activity' && String(p.value).trim().toLowerCase() !== S.form.activity.trim().toLowerCase()) {
       return { patch: { form: { ...S.form, activity: p.value, gameChoice: '', gameOther: '' } } };
+    }
+    if (p.field === 'locationChoice' && p.value !== 'Other') {
+      return { patch: { form: { ...S.form, locationChoice: p.value, locationOther: '' } } };
+    }
+    if (p.field === 'gameChoice' && p.value !== 'Other') {
+      return { patch: { form: { ...S.form, gameChoice: p.value, gameOther: '' } } };
     }
     return { patch: { form: { ...S.form, [p.field]: p.value } } };
   },
@@ -1532,11 +1636,16 @@ const ACTIONS = {
   startEdit: (S, p) => {
     const s = currentSeason(S).sessions.find((x) => x.id === p.id);
     if (!s) return {};
-    const locationIsPreset = LOCATION_OPTIONS.includes(s.location) && s.location !== 'Other';
+    const activity = normalizeActivity(s.activity);
+    const locOptions = liveLocationsFor(S.seasons);
+    const matchedLoc = s.location ? locOptions.find((opt) => opt.toLowerCase() === s.location.trim().toLowerCase()) : '';
+    const detailOptions = liveDetailsFor(S.seasons, activity);
+    const cleanGame = normalizeGame(s.game || '');
+    const matchedGame = cleanGame ? detailOptions.find((opt) => opt.toLowerCase() === cleanGame.toLowerCase()) : '';
     return { patch: { view: 'record', confirmDel: false, form: {
-      editId: s.id, date: s.date, activity: s.activity,
-      gameChoice: normalizeGame(s.game || ''), gameOther: '',
-      locationChoice: s.location ? (locationIsPreset ? s.location : 'Other') : '', locationOther: s.location && !locationIsPreset ? s.location : '',
+      editId: s.id, date: s.date, activity: activity,
+      gameChoice: cleanGame ? (matchedGame || 'Other') : '', gameOther: cleanGame && !matchedGame ? cleanGame : '',
+      locationChoice: s.location ? (matchedLoc || 'Other') : '', locationOther: s.location && !matchedLoc ? s.location : '',
       notes: s.notes || '', att: { ...s.att }
     } } };
   },
@@ -1546,8 +1655,8 @@ const ACTIONS = {
     const f = S.form;
     if (!isFormComplete(f) || findDuplicate(currentSeason(S), f)) return {};
     const id = f.editId || S.nextId + 1;
-    const activity = f.activity.trim();
-    const session = { id: id, date: f.date, activity: activity, game: activity.toLowerCase() === 'mixed activities' ? '' : selectedGame(f), location: selectedLocation(f), notes: f.notes.trim(), att: { ...f.att }, attendanceComplete: true };
+    const activity = normalizeActivity(f.activity);
+    const session = { id: id, date: f.date, activity: activity, game: activity.toLowerCase() === 'mixed activities' ? '' : selectedGame(f, S.seasons), location: selectedLocation(f, S.seasons), notes: f.notes.trim(), att: { ...f.att }, attendanceComplete: true };
     const seasons = mapCurrent(S, (s) => ({ ...s, sessions: f.editId ? s.sessions.map((x) => (x.id === id ? session : x)) : [...s.sessions, session] }));
     const C = computeSeason(seasons.find((s) => !s.closed));
     const row = C.rows.find((r) => r.s.id === id);
@@ -1933,24 +2042,23 @@ const SELECTORS = {
         setP: bind('setAttendance', { id: m.id, value: true }), setA: bind('setAttendance', { id: m.id, value: false })
       };
     });
-    const names = DEFAULT_ACTIVITIES.slice();
-    S.seasons.forEach((s) => s.sessions.forEach((x) => { if (names.indexOf(x.activity) < 0) names.push(x.activity); }));
+    const names = liveActivitiesFor(S.seasons);
     const dupS = findDuplicate(ctx.season, f);
     const tally = { p: 0, a: 0, u: 0 };
     MEMBERS.forEach((m) => { const v = f.att[m.id]; if (v === true) tally.p++; else if (v === false) tally.a++; else tally.u++; });
     const isEditing = !!f.editId;
-    const activityKey = f.activity.trim().toLowerCase();
-    const isVideoGames = activityKey === 'video games';
+    const activityKey = normalizeActivity(f.activity).toLowerCase();
     const showActivityDetail = !!activityKey && activityKey !== 'mixed activities';
-    const savedDetails = S.seasons.flatMap((season) => season.sessions).concat(S.discordEvents || [])
-      .filter((event) => String(event.activity || '').trim().toLowerCase() === activityKey)
-      .map((event) => normalizeGame(event.game || '')).filter(Boolean);
-    const detailNames = [...(isVideoGames ? GAME_OPTIONS.filter((name) => name !== 'Other') : []), ...savedDetails];
-    const seenDetails = new Set();
-    const detailOptions = detailNames.filter((name) => { const key = name.toLowerCase(); if (seenDetails.has(key)) return false; seenDetails.add(key); return true; }).sort((a, b) => a.localeCompare(b)).map((name) => ({ name }));
+    const detailMeta = detailMetaFor(f.activity);
+    const locationOptions = liveLocationsFor(S.seasons).map((name) => ({ name }));
+    const detailOptions = liveDetailsFor(S.seasons, f.activity).map((name) => ({ name }));
     return {
       form: f, isEditing: isEditing, recTitle: isEditing ? 'Edit gathering' : 'New gathering',
-      showActivityDetail: showActivityDetail, detailOptions: detailOptions, detailLabel: isVideoGames ? 'Video game' : 'Details', isLocationOther: f.locationChoice === 'Other',
+      locationOptions: locationOptions,
+      showActivityDetail: showActivityDetail, detailOptions: detailOptions,
+      detailLabel: detailMeta.label, detailPlaceholder: detailMeta.choose, detailOtherPlaceholder: detailMeta.enter,
+      isLocationOther: f.locationChoice === 'Other',
+      isDetailOther: showActivityDetail && f.gameChoice === 'Other',
       cancelEdit: bind('cancelEdit'),
       actChips: names.map((a) => {
         const on = activityKey === a.toLowerCase();
@@ -2452,13 +2560,14 @@ class Component extends DCLogic {
     let body = null;
     if (name === 'saveGathering') {
       const f = S.form;
+      const activity = normalizeActivity(f.activity);
       url = f.editId == null ? '/api/gatherings' : '/api/gatherings/' + encodeURIComponent(f.editId);
       method = f.editId == null ? 'POST' : 'PUT';
       body = {
         date: f.date,
-        activity: f.activity,
-        game: f.activity.trim().toLowerCase() === 'mixed activities' ? '' : selectedGame(f),
-        location: selectedLocation(f),
+        activity: activity,
+        game: activity.toLowerCase() === 'mixed activities' ? '' : selectedGame(f, S.seasons),
+        location: selectedLocation(f, S.seasons),
         notes: f.notes,
         attendance: f.att
       };

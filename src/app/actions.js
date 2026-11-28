@@ -32,10 +32,18 @@ const ACTIONS = {
 
   setField: (S, p) => {
     if (p.field === 'activity' && /^war\s*dogs$/i.test(String(p.value).trim())) {
-      return { patch: { form: { ...S.form, activity: 'Video Games', gameChoice: 'Wardogs' } } };
+      const existing = liveDetailsFor(S.seasons, 'Video Games');
+      const hasWardogs = existing.some((name) => name.toLowerCase() === 'wardogs');
+      return { patch: { form: { ...S.form, activity: 'Video Games', gameChoice: hasWardogs ? 'Wardogs' : 'Other', gameOther: hasWardogs ? '' : 'Wardogs' } } };
     }
     if (p.field === 'activity' && String(p.value).trim().toLowerCase() !== S.form.activity.trim().toLowerCase()) {
       return { patch: { form: { ...S.form, activity: p.value, gameChoice: '', gameOther: '' } } };
+    }
+    if (p.field === 'locationChoice' && p.value !== 'Other') {
+      return { patch: { form: { ...S.form, locationChoice: p.value, locationOther: '' } } };
+    }
+    if (p.field === 'gameChoice' && p.value !== 'Other') {
+      return { patch: { form: { ...S.form, gameChoice: p.value, gameOther: '' } } };
     }
     return { patch: { form: { ...S.form, [p.field]: p.value } } };
   },
@@ -48,11 +56,16 @@ const ACTIONS = {
   startEdit: (S, p) => {
     const s = currentSeason(S).sessions.find((x) => x.id === p.id);
     if (!s) return {};
-    const locationIsPreset = LOCATION_OPTIONS.includes(s.location) && s.location !== 'Other';
+    const activity = normalizeActivity(s.activity);
+    const locOptions = liveLocationsFor(S.seasons);
+    const matchedLoc = s.location ? locOptions.find((opt) => opt.toLowerCase() === s.location.trim().toLowerCase()) : '';
+    const detailOptions = liveDetailsFor(S.seasons, activity);
+    const cleanGame = normalizeGame(s.game || '');
+    const matchedGame = cleanGame ? detailOptions.find((opt) => opt.toLowerCase() === cleanGame.toLowerCase()) : '';
     return { patch: { view: 'record', confirmDel: false, form: {
-      editId: s.id, date: s.date, activity: s.activity,
-      gameChoice: normalizeGame(s.game || ''), gameOther: '',
-      locationChoice: s.location ? (locationIsPreset ? s.location : 'Other') : '', locationOther: s.location && !locationIsPreset ? s.location : '',
+      editId: s.id, date: s.date, activity: activity,
+      gameChoice: cleanGame ? (matchedGame || 'Other') : '', gameOther: cleanGame && !matchedGame ? cleanGame : '',
+      locationChoice: s.location ? (matchedLoc || 'Other') : '', locationOther: s.location && !matchedLoc ? s.location : '',
       notes: s.notes || '', att: { ...s.att }
     } } };
   },
@@ -62,8 +75,8 @@ const ACTIONS = {
     const f = S.form;
     if (!isFormComplete(f) || findDuplicate(currentSeason(S), f)) return {};
     const id = f.editId || S.nextId + 1;
-    const activity = f.activity.trim();
-    const session = { id: id, date: f.date, activity: activity, game: activity.toLowerCase() === 'mixed activities' ? '' : selectedGame(f), location: selectedLocation(f), notes: f.notes.trim(), att: { ...f.att }, attendanceComplete: true };
+    const activity = normalizeActivity(f.activity);
+    const session = { id: id, date: f.date, activity: activity, game: activity.toLowerCase() === 'mixed activities' ? '' : selectedGame(f, S.seasons), location: selectedLocation(f, S.seasons), notes: f.notes.trim(), att: { ...f.att }, attendanceComplete: true };
     const seasons = mapCurrent(S, (s) => ({ ...s, sessions: f.editId ? s.sessions.map((x) => (x.id === id ? session : x)) : [...s.sessions, session] }));
     const C = computeSeason(seasons.find((s) => !s.closed));
     const row = C.rows.find((r) => r.s.id === id);
