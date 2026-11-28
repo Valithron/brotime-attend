@@ -286,3 +286,46 @@ test('activity details persist for each category while mixed activities omit the
   assert.equal(validateGathering({ ...base, activity: 'Mixed Activities', game: 'Star Realms' }, members.map(m => m.id)).game, '');
   assert.equal(validateGathering({ ...base, activity: 'Poker', game: '' }, members.map(m => m.id)).game, '');
 });
+
+test('beer payment accepts a valid local paidOn date and rejects invalid dates', async () => {
+  const inserted = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          this.values = values;
+          return this;
+        },
+        async first() {
+          if (sql.includes("FROM members")) return { name: "Adam" };
+          if (sql.includes("FROM seasons")) return { id: 1, name: "2026" };
+          return null;
+        },
+        async run() {
+          inserted.push({ sql, values: this.values });
+          return { success: true, meta: { changes: 1 } };
+        }
+      };
+    }
+  };
+  const okRes = await onRequest({
+    request: new Request("https://brotime-attend.pages.dev/api/payments", {
+      method: "POST",
+      headers: { ...sameOriginHeaders, "content-type": "application/json" },
+      body: JSON.stringify({ memberId: "a", paidOn: "2026-11-22" })
+    }),
+    env: env(db)
+  });
+  assert.equal(okRes.status, 200);
+  assert.equal(inserted[0].values[2], "2026-11-22");
+
+  const badRes = await onRequest({
+    request: new Request("https://brotime-attend.pages.dev/api/payments", {
+      method: "POST",
+      headers: { ...sameOriginHeaders, "content-type": "application/json" },
+      body: JSON.stringify({ memberId: "a", paidOn: "2026-02-30" })
+    }),
+    env: env(db)
+  });
+  assert.equal(badRes.status, 400);
+});

@@ -98,9 +98,24 @@ class Component extends DCLogic {
       state: () => JSON.parse(JSON.stringify(this.state))
     };
     window.tribunal = this._api;
-    this.loadServerState().then(() => {
-      this._archiveTimer = setTimeout(() => this.loadServerState(), 0);
+    this.loadServerState().then((ok) => {
+      if (ok) this._archiveTimer = setTimeout(() => this.loadServerState(), 0);
     });
+  }
+
+  async readApiJson(response, fallbackMessage) {
+    let body = null;
+    try {
+      body = await response.json();
+    } catch (_) {
+      body = null;
+    }
+    if (!response.ok || !body || typeof body !== 'object') {
+      const error = new Error((body && body.error) || fallbackMessage);
+      error.status = response.status;
+      throw error;
+    }
+    return body;
   }
 
   async loadServerState() {
@@ -110,25 +125,30 @@ class Component extends DCLogic {
       window.__brotimeStatePromise = null;
       const data = prefetched ? await prefetched : await (async () => {
         const response = await fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' });
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || 'Could not load the live tracker.');
-        return body;
+        return this.readApiJson(response, 'Could not load the live tracker.');
       })();
-      if (version !== this._loadVersion) return;
+      if (version !== this._loadVersion) return false;
       const existing = this.state;
       try { window.localStorage.setItem('brotime-live-v1', JSON.stringify({ seasons: data.seasons.filter(s => !s.imported) })); } catch (_) {}
       const maxId = Math.max(0, ...data.seasons.flatMap((s) => s.sessions.map((x) => Number(x.id) || 0)));
       this.setState({
         ...existing,
         dataRefreshing: false,
+        syncError: false,
+        today: isoToday(),
         seasons: data.seasons,
         discordMembers: data.discordMembers || [],
         discordEvents: data.discordEvents || [],
         discordNotes: data.discordNotes || [],
         nextId: maxId
       });
+      return true;
     } catch (error) {
+      if (version === this._loadVersion && this.state.dataRefreshing) {
+        this.setState({ syncError: true });
+      }
       this.showToast(error.message || 'Could not connect to the live tracker.', false);
+      return false;
     }
   }
 
@@ -167,7 +187,7 @@ class Component extends DCLogic {
       method = 'DELETE';
     } else if (name === 'settleBeer') {
       url = '/api/payments';
-      body = { memberId: payload.id };
+      body = { memberId: payload.id, paidOn: isoToday() };
     } else if (name === 'undoBeer') {
       url = '/api/payments/reverse';
       body = { memberId: payload.id };
@@ -185,17 +205,25 @@ class Component extends DCLogic {
         headers: body ? { 'content-type': 'application/json' } : {},
         body: body ? JSON.stringify(body) : undefined
       });
-      const result = await response.json();
-      if (!response.ok) {
-        const error = new Error(result.error || 'The change could not be saved.');
-        error.status = response.status;
-        throw error;
-      }
+      const result = await this.readApiJson(response, 'The change could not be saved.');
       await this.loadServerState();
-      if (name === 'saveGathering') this.setState({ view: 'history', openId: result.id, histFilter: 'all', confirmDel: false, form: blankForm(this.state.today) });
+      let toastText = result.message || 'Saved.';
+      let toastPint = false;
+      if (name === 'saveGathering') {
+        const active = currentSeason(this.state);
+        if (active) {
+          const row = computeSeason(active).rows.find((r) => r.s.id === result.id);
+          const beers = row ? row.outcomes.filter((o) => o.beer).map((o) => o.name) : [];
+          if (beers.length) {
+            toastText = beers.join(', ') + (beers.length > 1 ? ' each earned a beer' : ' earned a beer');
+            toastPint = true;
+          }
+        }
+        this.setState({ view: 'history', openId: result.id, histFilter: 'all', confirmDel: false, form: blankForm(this.state.today) });
+      }
       if (name === 'deleteGathering') this.setState({ view: 'history', openId: null, confirmDel: false, form: blankForm(this.state.today) });
       if (name === 'startSeason') this.setState({ view: 'board', viewId: null, menu: null, confirmNew: false, form: blankForm(this.state.today) });
-      this.showToast(result.message || 'Saved.', false);
+      this.showToast(toastText, toastPint);
     } catch (error) {
       this.showToast(error.message || 'The change could not be saved.', false);
     } finally {
@@ -220,7 +248,10 @@ class Component extends DCLogic {
       ...SELECTORS.shell(ctx, this.bind),
       ...viewSelector(ctx, this.bind),
       ...this.fields,
-      dataRefreshing: !!this.state.dataRefreshing
+      dataRefreshing: !!this.state.dataRefreshing,
+      syncStatusText: this.state.syncError
+        ? 'Showing saved attendance · Offline (use Options → Refresh to retry)'
+        : 'Showing saved attendance · Updating…'
     };
   }
 }

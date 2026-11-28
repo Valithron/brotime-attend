@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="description" content="BroTime attendance tracker and beer ledger.">
 <link rel="icon" href="/favicon.ico?v=2">
 <link rel="icon" href="/favicon-16x16.png?v=2" type="image/png" sizes="16x16">
 <link rel="icon" href="/favicon-32x32.png?v=2" type="image/png" sizes="32x32">
@@ -14,7 +15,7 @@
 <body data-canvas-width="1280" data-canvas-height="1040" data-document-role="page" data-label="BroTime Attendance">
 <x-dc>
 <helmet>
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- APP_STYLES -->
 
 
@@ -109,7 +110,7 @@
   </aside>
 
   <main class="content">
-    <sc-if value="{{dataRefreshing}}"><div class="sync-status" role="status">Showing saved attendance · Updating…</div></sc-if>
+    <sc-if value="{{dataRefreshing}}"><div class="sync-status" role="status">{{syncStatusText}}</div></sc-if>
 
     <!-- ============ BOARD ============ -->
     <sc-if value="{{isBoard}}" hint-placeholder-val="{{ true }}">
@@ -490,7 +491,9 @@
                         <div class="discord-meta">{{r.confidence}}<sc-if value="{{r.sourcePostedAt}}" hint-placeholder-val="{{ false }}"> · Discord post {{r.sourcePostedAt}}</sc-if></div>
                       </sc-if>
                       <sc-if value="{{r.isNote}}" hint-placeholder-val="{{ false }}">
-                        <div class="discord-meta">{{r.confidence}} · Discord post {{r.sourcePostedAt}}</div>
+                        <sc-if value="{{r.sourcePostedAt}}" hint-placeholder-val="{{ false }}">
+                          <div class="discord-meta">Discord post {{r.sourcePostedAt}}</div>
+                        </sc-if>
                       </sc-if>
                       <div class="discord-attendance">
                         <sc-for list="{{r.members}}" as="m" hint-placeholder-count="6">

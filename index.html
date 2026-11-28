@@ -3,13 +3,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="description" content="BroTime attendance tracker and beer ledger.">
 <link rel="icon" href="/favicon.ico?v=2">
 <link rel="icon" href="/favicon-16x16.png?v=2" type="image/png" sizes="16x16">
 <link rel="icon" href="/favicon-32x32.png?v=2" type="image/png" sizes="32x32">
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" sizes="180x180">
 <title>BroTime Attendance</title>
-<script>window.__brotimeStatePromise=fetch('/api/state?scope=live',{credentials:'same-origin',cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not load tracker.');return d;});window.__brotimeStatePromise.catch(()=>{});</script>
+<script>window.__brotimeStatePromise=fetch('/api/state?scope=live',{credentials:'same-origin',cache:'no-store'}).then(async r=>{let d=null;try{d=await r.json();}catch(_){}if(!r.ok||!d)throw new Error((d&&d.error)||'Could not load tracker.');return d;});window.__brotimeStatePromise.catch(()=>{});</script>
 <style>html,body{background:#13100c}x-dc{display:none}/* vietnamese */
 @font-face {
   font-family: 'Barlow';
@@ -586,7 +587,7 @@ button.mx-label:hover{color:var(--am-lt)}
 <body data-canvas-width="1280" data-canvas-height="1040" data-document-role="page" data-label="BroTime Attendance">
 <x-dc>
 <helmet>
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
 
 
@@ -681,7 +682,7 @@ button.mx-label:hover{color:var(--am-lt)}
   </aside>
 
   <main class="content">
-    <sc-if value="{{dataRefreshing}}"><div class="sync-status" role="status">Showing saved attendance · Updating…</div></sc-if>
+    <sc-if value="{{dataRefreshing}}"><div class="sync-status" role="status">{{syncStatusText}}</div></sc-if>
 
     <!-- ============ BOARD ============ -->
     <sc-if value="{{isBoard}}" hint-placeholder-val="{{ true }}">
@@ -1062,7 +1063,9 @@ button.mx-label:hover{color:var(--am-lt)}
                         <div class="discord-meta">{{r.confidence}}<sc-if value="{{r.sourcePostedAt}}" hint-placeholder-val="{{ false }}"> · Discord post {{r.sourcePostedAt}}</sc-if></div>
                       </sc-if>
                       <sc-if value="{{r.isNote}}" hint-placeholder-val="{{ false }}">
-                        <div class="discord-meta">{{r.confidence}} · Discord post {{r.sourcePostedAt}}</div>
+                        <sc-if value="{{r.sourcePostedAt}}" hint-placeholder-val="{{ false }}">
+                          <div class="discord-meta">Discord post {{r.sourcePostedAt}}</div>
+                        </sc-if>
                       </sc-if>
                       <div class="discord-attendance">
                         <sc-for list="{{r.members}}" as="m" hint-placeholder-count="6">
@@ -1341,7 +1344,12 @@ function ledgerFor(season, C) {
 }
 
 function strikesBefore(season, date, excludeId) {
-  const sessions = season.sessions.filter((x) => x.id !== excludeId && x.date <= date);
+  const sessions = season.sessions.filter((x) => {
+    if (x.id === excludeId) return false;
+    if (x.date < date) return true;
+    if (x.date > date) return false;
+    return excludeId == null ? true : x.id < excludeId;
+  });
   const C = computeSeason({ sessions: sessions, paid: {} });
   const out = {};
   MEMBERS.forEach((m) => { out[m.id] = C.members[m.id].strikes; });
@@ -1355,7 +1363,7 @@ function findDuplicate(season, form) {
 }
 
 function selectedGame(form) {
-  return form.gameChoice === 'Other' ? String(form.gameOther || '').trim() : String(form.gameChoice || '').trim();
+  return String(form.gameChoice || '').trim();
 }
 
 function selectedLocation(form) {
@@ -2213,9 +2221,24 @@ class Component extends DCLogic {
       state: () => JSON.parse(JSON.stringify(this.state))
     };
     window.tribunal = this._api;
-    this.loadServerState().then(() => {
-      this._archiveTimer = setTimeout(() => this.loadServerState(), 0);
+    this.loadServerState().then((ok) => {
+      if (ok) this._archiveTimer = setTimeout(() => this.loadServerState(), 0);
     });
+  }
+
+  async readApiJson(response, fallbackMessage) {
+    let body = null;
+    try {
+      body = await response.json();
+    } catch (_) {
+      body = null;
+    }
+    if (!response.ok || !body || typeof body !== 'object') {
+      const error = new Error((body && body.error) || fallbackMessage);
+      error.status = response.status;
+      throw error;
+    }
+    return body;
   }
 
   async loadServerState() {
@@ -2225,25 +2248,30 @@ class Component extends DCLogic {
       window.__brotimeStatePromise = null;
       const data = prefetched ? await prefetched : await (async () => {
         const response = await fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' });
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || 'Could not load the live tracker.');
-        return body;
+        return this.readApiJson(response, 'Could not load the live tracker.');
       })();
-      if (version !== this._loadVersion) return;
+      if (version !== this._loadVersion) return false;
       const existing = this.state;
       try { window.localStorage.setItem('brotime-live-v1', JSON.stringify({ seasons: data.seasons.filter(s => !s.imported) })); } catch (_) {}
       const maxId = Math.max(0, ...data.seasons.flatMap((s) => s.sessions.map((x) => Number(x.id) || 0)));
       this.setState({
         ...existing,
         dataRefreshing: false,
+        syncError: false,
+        today: isoToday(),
         seasons: data.seasons,
         discordMembers: data.discordMembers || [],
         discordEvents: data.discordEvents || [],
         discordNotes: data.discordNotes || [],
         nextId: maxId
       });
+      return true;
     } catch (error) {
+      if (version === this._loadVersion && this.state.dataRefreshing) {
+        this.setState({ syncError: true });
+      }
       this.showToast(error.message || 'Could not connect to the live tracker.', false);
+      return false;
     }
   }
 
@@ -2282,7 +2310,7 @@ class Component extends DCLogic {
       method = 'DELETE';
     } else if (name === 'settleBeer') {
       url = '/api/payments';
-      body = { memberId: payload.id };
+      body = { memberId: payload.id, paidOn: isoToday() };
     } else if (name === 'undoBeer') {
       url = '/api/payments/reverse';
       body = { memberId: payload.id };
@@ -2300,17 +2328,25 @@ class Component extends DCLogic {
         headers: body ? { 'content-type': 'application/json' } : {},
         body: body ? JSON.stringify(body) : undefined
       });
-      const result = await response.json();
-      if (!response.ok) {
-        const error = new Error(result.error || 'The change could not be saved.');
-        error.status = response.status;
-        throw error;
-      }
+      const result = await this.readApiJson(response, 'The change could not be saved.');
       await this.loadServerState();
-      if (name === 'saveGathering') this.setState({ view: 'history', openId: result.id, histFilter: 'all', confirmDel: false, form: blankForm(this.state.today) });
+      let toastText = result.message || 'Saved.';
+      let toastPint = false;
+      if (name === 'saveGathering') {
+        const active = currentSeason(this.state);
+        if (active) {
+          const row = computeSeason(active).rows.find((r) => r.s.id === result.id);
+          const beers = row ? row.outcomes.filter((o) => o.beer).map((o) => o.name) : [];
+          if (beers.length) {
+            toastText = beers.join(', ') + (beers.length > 1 ? ' each earned a beer' : ' earned a beer');
+            toastPint = true;
+          }
+        }
+        this.setState({ view: 'history', openId: result.id, histFilter: 'all', confirmDel: false, form: blankForm(this.state.today) });
+      }
       if (name === 'deleteGathering') this.setState({ view: 'history', openId: null, confirmDel: false, form: blankForm(this.state.today) });
       if (name === 'startSeason') this.setState({ view: 'board', viewId: null, menu: null, confirmNew: false, form: blankForm(this.state.today) });
-      this.showToast(result.message || 'Saved.', false);
+      this.showToast(toastText, toastPint);
     } catch (error) {
       this.showToast(error.message || 'The change could not be saved.', false);
     } finally {
@@ -2335,7 +2371,10 @@ class Component extends DCLogic {
       ...SELECTORS.shell(ctx, this.bind),
       ...viewSelector(ctx, this.bind),
       ...this.fields,
-      dataRefreshing: !!this.state.dataRefreshing
+      dataRefreshing: !!this.state.dataRefreshing,
+      syncStatusText: this.state.syncError
+        ? 'Showing saved attendance · Offline (use Options → Refresh to retry)'
+        : 'Showing saved attendance · Updating…'
     };
   }
 }

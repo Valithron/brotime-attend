@@ -61,7 +61,12 @@ function ledgerFor(season, C) {
 }
 
 function strikesBefore(season, date, excludeId) {
-  const sessions = season.sessions.filter((x) => x.id !== excludeId && x.date <= date);
+  const sessions = season.sessions.filter((x) => {
+    if (x.id === excludeId) return false;
+    if (x.date < date) return true;
+    if (x.date > date) return false;
+    return excludeId == null ? true : x.id < excludeId;
+  });
   const C = computeSeason({ sessions: sessions, paid: {} });
   const out = {};
   MEMBERS.forEach((m) => { out[m.id] = C.members[m.id].strikes; });
@@ -75,7 +80,7 @@ function findDuplicate(season, form) {
 }
 
 function selectedGame(form) {
-  return form.gameChoice === 'Other' ? String(form.gameOther || '').trim() : String(form.gameChoice || '').trim();
+  return String(form.gameChoice || '').trim();
 }
 
 function selectedLocation(form) {

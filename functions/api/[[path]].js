@@ -1,5 +1,5 @@
 import { ApiError, json, readJson, requireSameOrigin } from "../_lib/http.js";
-import { currentSeason, loadAppState, validateGathering } from "../_lib/db.js";
+import { currentSeason, loadAppState, validDate, validateGathering } from "../_lib/db.js";
 
 async function writeGathering(request, env, existingId = null) {
   requireSameOrigin(request);
@@ -46,11 +46,20 @@ async function writeGathering(request, env, existingId = null) {
   return json({ ok: true, id, message: existingId == null ? "Gathering saved." : "Changes saved." });
 }
 
+function mountainToday() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver" }).format(new Date());
+}
+
+function mountainYear() {
+  return Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", year: "numeric" }).format(new Date()));
+}
+
 async function createSeason(request, env) {
   requireSameOrigin(request);
   const season = await currentSeason(env.DB);
   const activeYear = Number(season.name);
-  const name = String(Math.max(new Date().getFullYear(), Number.isInteger(activeYear) ? activeYear + 1 : new Date().getFullYear()));
+  const currentYear = mountainYear();
+  const name = String(Math.max(currentYear, Number.isInteger(activeYear) ? activeYear + 1 : currentYear));
   await env.DB.batch([
     env.DB.prepare("UPDATE seasons SET closed = 1, is_current = 0, closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND is_current = 1").bind(season.id),
     env.DB.prepare("INSERT INTO seasons (name, closed, imported, is_current) VALUES (?, 0, 0, 1)").bind(name)
@@ -63,10 +72,12 @@ async function createPayment(request, env) {
   const body = await readJson(request);
   const memberId = typeof body?.memberId === "string" ? body.memberId : "";
   if (!memberId) throw new ApiError(400, "Member is required.");
+  const paidOn = body?.paidOn == null || body.paidOn === "" ? mountainToday() : body.paidOn;
+  if (!validDate(paidOn)) throw new ApiError(400, "Payment date must be a valid YYYY-MM-DD date.");
   const member = await env.DB.prepare("SELECT name FROM members WHERE id = ? AND is_active = 1 LIMIT 1").bind(memberId).first();
   if (!member) throw new ApiError(404, "Active member not found.");
   const season = await currentSeason(env.DB);
-  await env.DB.prepare("INSERT INTO beer_payments (season_id, member_id, paid_on, recorded_by_discord_id) VALUES (?, ?, strftime('%Y-%m-%d', 'now'), ?)").bind(season.id, memberId, null).run();
+  await env.DB.prepare("INSERT INTO beer_payments (season_id, member_id, paid_on, recorded_by_discord_id) VALUES (?, ?, ?, ?)").bind(season.id, memberId, paidOn, null).run();
   return json({ ok: true, message: member.name + " settled a beer." });
 }
 

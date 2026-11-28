@@ -266,3 +266,42 @@ test('saved details are offered only for their activity and mixed activities hav
   view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
   assert.equal(view.showActivityDetail, false);
 });
+
+test('selectedGame preserves literal Other, strikesBefore orders same-day edits, and beer-earned toast fires on save', async () => {
+  const context = makeContext();
+  assert.equal(context.selectedGame({ gameChoice: 'Other', gameOther: '' }), 'Other');
+
+  const sameDaySeason = {
+    sessions: [
+      session(5, '2026-10-18', { id: 10, att: { a: false, i: true, j: true, n: true, s: true } }),
+      session(5, '2026-10-18', { id: 11, activity: 'Poker', att: { a: false, i: true, j: true, n: true, s: true } })
+    ],
+    paid: {}
+  };
+  assert.equal(context.strikesBefore(sameDaySeason, '2026-10-18', 10).a, 0);
+  assert.equal(context.strikesBefore(sameDaySeason, '2026-10-18', 11).a, 1);
+
+  const prior = ['2026-09-01', '2026-09-08', '2026-09-15', '2026-09-22'].map((date, idx) =>
+    session(5, date, { id: idx + 1, att: { a: false, i: true, j: true, n: true, s: true } })
+  );
+  const fifth = session(5, '2026-09-29', { id: 5, att: { a: false, i: true, j: true, n: true, s: true } });
+  const fresh = { seasons: [{ id: 1, name: '2026', closed: false, imported: false, sessions: [...prior, fifth], paid: { s: [], a: [], j: [], n: [], i: [] } }] };
+  const liveCtx = makeContext({
+    fetch: async (url) => url === '/api/state'
+      ? ({ ok: true, json: async () => fresh })
+      : ({ ok: true, json: async () => ({ ok: true, id: 5, message: 'Gathering saved.' }) })
+  });
+  const component = new liveCtx.ComponentForTest({});
+  component.state = {
+    ...liveCtx.initialState(false),
+    seasons: [{ id: 1, name: '2026', closed: false, imported: false, sessions: prior, paid: { s: [], a: [], j: [], n: [], i: [] } }],
+    form: { editId: null, date: '2026-09-29', activity: 'Poker', gameChoice: '', gameOther: '', locationChoice: 'Studio', locationOther: '', notes: '', att: fifth.att }
+  };
+  await component.persistAction('saveGathering', {});
+  assert.equal(component.state.toast.text, 'Adam earned a beer');
+  assert.equal(component.state.toast.pint, true);
+  clearTimeout(component._toastTimer);
+
+  const template = fs.readFileSync(path.join(root, 'src', 'template.html'), 'utf8');
+  assert.doesNotMatch(template, /\{\{r\.confidence\}\}\s*·\s*Discord post/);
+});
