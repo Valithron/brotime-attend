@@ -99,7 +99,7 @@ test("a same-origin visitor can record a video game gathering with its location"
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, id: 23, message: "Gathering saved." });
   assert.equal(db.batches.length, 1);
-  assert.deepEqual(db.batches[0][0].values, [1, "2026-10-23", "Video Games", "Tournament night", "War Dogs", "Studio", null]);
+  assert.deepEqual(db.batches[0][0].values, [1, "2026-10-23", "Video Games", "Tournament night", "Wardogs", "Studio", null]);
   assert.equal(db.batches[0].length, 6);
 });
 
@@ -135,7 +135,7 @@ test("gathering validation requires a game for Video Games and a location for ev
   assert.equal(validDate("2026-10-23"), true);
   assert.equal(validDate("2026-02-30"), false);
   assert.deepEqual(validateGathering(form, memberIds), {
-    date: "2026-10-23", activity: "Video Games", game: "War Dogs", location: "Studio",
+    date: "2026-10-23", activity: "Video Games", game: "Wardogs", location: "Studio",
     notes: "weekly game", attendance
   });
   assert.throws(() => validateGathering({ ...form, date: "2026-02-30" }, memberIds), (error) => error instanceof ApiError && error.status === 400);
@@ -328,4 +328,97 @@ test('beer payment accepts a valid local paidOn date and rejects invalid dates',
     env: env(db)
   });
   assert.equal(badRes.status, 400);
+});
+
+test("when EDIT_PIN is configured, reads stay public while writes require a valid signed session cookie", async () => {
+  const db = new FakeDatabase();
+  const pinEnv = { DB: db, EDIT_PIN: "7190" };
+
+  // Public state read succeeds and reports pinRequired + unlocked:false
+  const stateRes = await onRequest({
+    request: new Request("https://brotime719.com/api/state?scope=live"),
+    env: pinEnv
+  });
+  assert.equal(stateRes.status, 200);
+  const stateJson = await stateRes.json();
+  assert.equal(stateJson.pinRequired, true);
+  assert.equal(stateJson.unlocked, false);
+
+  // Write without cookie is rejected with 401
+  const blockedRes = await onRequest({
+    request: new Request("https://brotime719.com/api/gatherings", {
+      method: "POST",
+      headers: { origin: "https://brotime719.com", "content-type": "application/json" },
+      body: JSON.stringify({ date: "2026-11-28", activity: "Poker", location: "Studio", attendance })
+    }),
+    env: pinEnv
+  });
+  assert.equal(blockedRes.status, 401);
+  assert.equal(db.batches.length, 0);
+
+  // Wrong PIN is rejected with 401
+  const wrongPinRes = await onRequest({
+    request: new Request("https://brotime719.com/api/unlock", {
+      method: "POST",
+      headers: { origin: "https://brotime719.com", "content-type": "application/json" },
+      body: JSON.stringify({ pin: "0000" })
+    }),
+    env: pinEnv
+  });
+  assert.equal(wrongPinRes.status, 401);
+
+  // Right PIN sets an HttpOnly Secure cookie
+  const unlockRes = await onRequest({
+    request: new Request("https://brotime719.com/api/unlock", {
+      method: "POST",
+      headers: { origin: "https://brotime719.com", "content-type": "application/json" },
+      body: JSON.stringify({ pin: "7190" })
+    }),
+    env: pinEnv
+  });
+  assert.equal(unlockRes.status, 200);
+  const setCookie = unlockRes.headers.get("set-cookie") || "";
+  assert.match(setCookie, /brotime_edit=[a-f0-9]{32}\.[a-f0-9]{64}/);
+  assert.match(setCookie, /HttpOnly/i);
+  assert.match(setCookie, /Secure/i);
+  const cookiePair = setCookie.split(";")[0];
+
+  // Subsequent state read reports unlocked:true and write succeeds
+  const unlockedState = await (await onRequest({
+    request: new Request("https://brotime719.com/api/state?scope=live", { headers: { cookie: cookiePair } }),
+    env: pinEnv
+  })).json();
+  assert.equal(unlockedState.unlocked, true);
+
+  const allowedRes = await onRequest({
+    request: new Request("https://brotime719.com/api/gatherings", {
+      method: "POST",
+      headers: { origin: "https://brotime719.com", cookie: cookiePair, "content-type": "application/json" },
+      body: JSON.stringify({ date: "2026-11-28", activity: "Poker", location: "Studio", attendance })
+    }),
+    env: pinEnv
+  });
+  assert.equal(allowedRes.status, 200);
+
+  // Rotating EDIT_PIN invalidates the previous cookie immediately
+  const rotatedRes = await onRequest({
+    request: new Request("https://brotime719.com/api/gatherings", {
+      method: "POST",
+      headers: { origin: "https://brotime719.com", cookie: cookiePair, "content-type": "application/json" },
+      body: JSON.stringify({ date: "2026-11-28", activity: "Poker", location: "Studio", attendance })
+    }),
+    env: { DB: db, EDIT_PIN: "9999" }
+  });
+  assert.equal(rotatedRes.status, 401);
+
+  // Locking clears the cookie
+  const lockRes = await onRequest({
+    request: new Request("https://brotime719.com/api/lock", {
+      method: "POST",
+      headers: { origin: "https://brotime719.com", cookie: cookiePair }
+    }),
+    env: pinEnv
+  });
+  assert.equal(lockRes.status, 200);
+  assert.match(lockRes.headers.get("set-cookie") || "", /Max-Age=0/i);
 });

@@ -133,16 +133,22 @@ export function validDate(value) {
   return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
 }
 
+export function normalizeGame(value) {
+  const trimmed = typeof value === "string" ? value.trim() : "";
+  if (/^war\s*dogs$/i.test(trimmed)) return "Wardogs";
+  return trimmed;
+}
+
 export function validateGathering(body, memberIds) {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new ApiError(400, "Gathering data is required.");
   const date = body.date;
   const activity = typeof body.activity === "string" ? body.activity.trim() : "";
-  const game = typeof body.game === "string" ? body.game.trim() : "";
+  const game = normalizeGame(body.game);
   const location = typeof body.location === "string" ? body.location.trim() : "";
   const notes = typeof body.notes === "string" ? body.notes.trim() : "";
   if (!validDate(date)) throw new ApiError(400, "Choose a valid gathering date.");
   if (!activity || activity.length > 120) throw new ApiError(400, "Activity must be between 1 and 120 characters.");
-  if (/^war\s*dogs$/i.test(activity)) throw new ApiError(400, "Choose Video Games as the category and War Dogs as the game.");
+  if (/^war\s*dogs$/i.test(activity)) throw new ApiError(400, "Choose Video Games as the category and Wardogs as the game.");
   if (!location || location.length > 120) throw new ApiError(400, "Choose a location up to 120 characters long.");
   if (activity.toLowerCase() === "video games" && !game) throw new ApiError(400, "Choose the video game for this gathering.");
   if (game.length > 120) throw new ApiError(400, "Game must be 120 characters or fewer.");

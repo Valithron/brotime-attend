@@ -262,6 +262,18 @@ const SELECTORS = {
       seasonList: seasonList, canStartSeason: true,
       confirmNew: S.confirmNew, confirmNewOff: !S.confirmNew,
       askNew: bind('askNewSeason'), cancelNew: bind('cancelNewSeason'), startSeason: bind('startSeason'),
+      showUnlockOpt: !!S.pinRequired && !S.unlocked,
+      showLockOpt: !!S.pinRequired && !!S.unlocked,
+      openPinPrompt: bind('openPinModal'),
+      lockEditing: bind('lockEditing'),
+      pinModalOpen: !!(S.pinModal && S.pinModal.open),
+      pinValue: (S.pinModal && S.pinModal.value) || '',
+      pinError: (S.pinModal && S.pinModal.error) || '',
+      hasPinError: !!(S.pinModal && S.pinModal.error),
+      pinBusy: !!(S.pinModal && S.pinModal.busy),
+      pinSubmitLabel: (S.pinModal && S.pinModal.busy) ? 'Checking…' : 'Unlock',
+      closePinModal: bind('closePinModal'),
+      submitPin: bind('submitPin'),
       tabs: tabs,
       isBoard: ctx.view === 'board', isRecord: ctx.view === 'record', isLedger: ctx.view === 'ledger',
       isHistory: ctx.view === 'history', isMember: ctx.view === 'member',
@@ -354,7 +366,7 @@ const SELECTORS = {
     const showActivityDetail = !!activityKey && activityKey !== 'mixed activities';
     const savedDetails = S.seasons.flatMap((season) => season.sessions).concat(S.discordEvents || [])
       .filter((event) => String(event.activity || '').trim().toLowerCase() === activityKey)
-      .map((event) => String(event.game || '').trim()).filter(Boolean);
+      .map((event) => normalizeGame(event.game || '')).filter(Boolean);
     const detailNames = [...(isVideoGames ? GAME_OPTIONS.filter((name) => name !== 'Other') : []), ...savedDetails];
     const seenDetails = new Set();
     const detailOptions = detailNames.filter((name) => { const key = name.toLowerCase(); if (seenDetails.has(key)) return false; seenDetails.add(key); return true; }).sort((a, b) => a.localeCompare(b)).map((name) => ({ name }));

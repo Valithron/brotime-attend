@@ -567,3 +567,15 @@ button.mx-label:hover{color:var(--am-lt)}
 .event-share .share-fallback{flex-basis:100%}
 
 .sync-status{color:var(--mu);font-size:14px;padding:0 0 12px}
+
+/* ---------- PIN modal ---------- */
+.modal-wrap{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px}
+.modal-scrim{position:fixed;inset:0;background:rgba(0,0,0,.68);cursor:default}
+.modal-card{position:relative;z-index:1;width:100%;max-width:360px;background:var(--s1);border:1px solid var(--line-2);border-radius:var(--r-lg);padding:22px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow)}
+.modal-head{display:flex;align-items:center;gap:10px;color:var(--am)}
+.modal-head h2{margin:0;color:var(--tx);font:700 24px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.05em}
+.modal-copy{margin:0;color:var(--mu);font-size:15px;line-height:1.45}
+.pin-in{width:100%;min-height:52px;padding:0 14px;border-radius:12px;border:1px solid var(--line-2);background:var(--bg);color:var(--tx);font:700 22px var(--f-disp);letter-spacing:.18em;text-align:center}
+.pin-in:focus{outline:none;border-color:var(--am)}
+.modal-err{color:var(--co);font-size:14px;font-weight:600}
+.modal-actions{display:flex;gap:10px;margin-top:4px}

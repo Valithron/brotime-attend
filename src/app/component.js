@@ -17,6 +17,8 @@ class Component extends DCLogic {
       setDate: field('date'), setActivity: field('activity'), setNotes: field('notes'),
       setGameChoice: field('gameChoice'), setGameOther: field('gameOther'),
       setLocationChoice: field('locationChoice'), setLocationOther: field('locationOther'),
+      setPinValue: (e) => this.setState({ pinModal: { ...this.state.pinModal, value: e.target.value, error: '' } }),
+      pinKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.submitPin(); } },
       refreshData: () => { this.dispatch('closeMenu'); this.loadServerState(); }
     };
   }
@@ -31,6 +33,30 @@ class Component extends DCLogic {
       this.selectShareFallback();
       return;
     }
+    if (name === 'openPinModal') {
+      this.openPinModal(null);
+      return;
+    }
+    if (name === 'closePinModal') {
+      this.closePinModal();
+      return;
+    }
+    if (name === 'submitPin') {
+      this.submitPin();
+      return;
+    }
+    if (name === 'lockEditing') {
+      this.lockEditing();
+      return;
+    }
+    const needsUnlock = this.state.pinRequired && !this.state.unlocked && (
+      (name === 'nav' && payload && payload.view === 'record') ||
+      ['startEdit', 'askNewSeason', 'saveGathering', 'deleteGathering', 'settleBeer', 'undoBeer', 'startSeason'].includes(name)
+    );
+    if (needsUnlock) {
+      this.openPinModal({ name, payload: payload || {} });
+      return;
+    }
     if (['saveGathering', 'deleteGathering', 'settleBeer', 'undoBeer', 'startSeason'].includes(name)) {
       this.persistAction(name, payload || {});
       return;
@@ -40,6 +66,68 @@ class Component extends DCLogic {
     const result = action(this.state, payload || {}) || {};
     if (result.patch) this.setState(result.patch);
     if (result.toast) this.showToast(result.toast.text, !!result.toast.pint);
+  }
+
+  openPinModal(pending, error = '') {
+    this.setState({
+      menu: null,
+      confirmNew: false,
+      pinModal: { open: true, value: '', error: error, busy: false, pending: pending || null }
+    });
+    setTimeout(() => {
+      const input = typeof document !== 'undefined' ? document.querySelector('[data-pin-input]') : null;
+      if (input && typeof input.focus === 'function') input.focus();
+    }, 0);
+  }
+
+  closePinModal() {
+    this.setState({ pinModal: { open: false, value: '', error: '', busy: false, pending: null } });
+  }
+
+  async submitPin() {
+    const modal = this.state.pinModal || {};
+    if (modal.busy) return;
+    const pin = String(modal.value || '').trim();
+    if (!pin) {
+      this.setState({ pinModal: { ...modal, error: 'Enter the PIN.' } });
+      return;
+    }
+    this.setState({ pinModal: { ...modal, busy: true, error: '' } });
+    try {
+      const response = await fetch('/api/unlock', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      await this.readApiJson(response, 'Could not verify the PIN.');
+      const pending = modal.pending;
+      this.setState({
+        unlocked: true,
+        pinModal: { open: false, value: '', error: '', busy: false, pending: null }
+      });
+      this.showToast('Editing unlocked.', false);
+      if (pending && pending.name) {
+        this.dispatch(pending.name, pending.payload || {});
+      }
+    } catch (error) {
+      this.setState({
+        pinModal: { ...modal, busy: false, error: error.message || 'Incorrect PIN.' }
+      });
+    }
+  }
+
+  async lockEditing() {
+    this.setState({ menu: null, confirmNew: false });
+    try {
+      const response = await fetch('/api/lock', { method: 'POST', credentials: 'same-origin' });
+      const result = await this.readApiJson(response, 'Could not lock editing.');
+      const nextView = this.state.view === 'record' ? 'board' : this.state.view;
+      this.setState({ unlocked: !!result.unlocked, view: nextView, confirmDel: false });
+      this.showToast(result.message || 'Editing locked.', false);
+    } catch (error) {
+      this.showToast(error.message || 'Could not lock editing.', false);
+    }
   }
 
   async copyWeeklyRecap(payload) {
@@ -88,11 +176,15 @@ class Component extends DCLogic {
 
   /* Agent API + Escape-to-close. Nothing here mutates state except through dispatch(). */
   componentDidMount() {
-    this._onKey = (e) => { if (e.key === 'Escape' && this.state.menu) this.dispatch('closeMenu'); };
+    this._onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      if (this.state.pinModal && this.state.pinModal.open) this.closePinModal();
+      else if (this.state.menu) this.dispatch('closeMenu');
+    };
     document.addEventListener('keydown', this._onKey);
     const snap = () => snapshotOf(buildContext(this.state));
     this._api = {
-      actions: Object.keys(ACTIONS).concat(['copyWeeklyRecap', 'selectShareFallback']),
+      actions: Object.keys(ACTIONS).concat(['copyWeeklyRecap', 'selectShareFallback', 'openPinModal', 'closePinModal', 'submitPin', 'lockEditing']),
       dispatch: (name, payload) => { this.dispatch(name, payload); return snap(); },
       snapshot: snap,
       state: () => JSON.parse(JSON.stringify(this.state))
@@ -136,6 +228,8 @@ class Component extends DCLogic {
         dataRefreshing: false,
         syncError: false,
         today: isoToday(),
+        pinRequired: !!data.pinRequired,
+        unlocked: data.unlocked !== false,
         seasons: data.seasons,
         discordMembers: data.discordMembers || [],
         discordEvents: data.discordEvents || [],
@@ -225,7 +319,12 @@ class Component extends DCLogic {
       if (name === 'startSeason') this.setState({ view: 'board', viewId: null, menu: null, confirmNew: false, form: blankForm(this.state.today) });
       this.showToast(toastText, toastPint);
     } catch (error) {
-      this.showToast(error.message || 'The change could not be saved.', false);
+      if (error && error.status === 401) {
+        this.setState({ pinRequired: true, unlocked: false });
+        this.openPinModal({ name, payload: payload || {} }, error.message || 'Enter the BroTime PIN to continue.');
+      } else {
+        this.showToast(error.message || 'The change could not be saved.', false);
+      }
     } finally {
       this._mutationPending = false;
     }

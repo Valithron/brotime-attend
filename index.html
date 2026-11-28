@@ -580,6 +580,18 @@ button.mx-label:hover{color:var(--am-lt)}
 .event-share .share-fallback{flex-basis:100%}
 
 .sync-status{color:var(--mu);font-size:14px;padding:0 0 12px}
+
+/* ---------- PIN modal ---------- */
+.modal-wrap{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px}
+.modal-scrim{position:fixed;inset:0;background:rgba(0,0,0,.68);cursor:default}
+.modal-card{position:relative;z-index:1;width:100%;max-width:360px;background:var(--s1);border:1px solid var(--line-2);border-radius:var(--r-lg);padding:22px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow)}
+.modal-head{display:flex;align-items:center;gap:10px;color:var(--am)}
+.modal-head h2{margin:0;color:var(--tx);font:700 24px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.05em}
+.modal-copy{margin:0;color:var(--mu);font-size:15px;line-height:1.45}
+.pin-in{width:100%;min-height:52px;padding:0 14px;border-radius:12px;border:1px solid var(--line-2);background:var(--bg);color:var(--tx);font:700 22px var(--f-disp);letter-spacing:.18em;text-align:center}
+.pin-in:focus{outline:none;border-color:var(--am)}
+.modal-err{color:var(--co);font-size:14px;font-weight:600}
+.modal-actions{display:flex;gap:10px;margin-top:4px}
 </style>
 <link rel="preload" as="script" href="/assets/runtime.3f160299989d.js">
 <script defer src="/assets/runtime.3f160299989d.js"></script>
@@ -672,6 +684,18 @@ button.mx-label:hover{color:var(--am-lt)}
 
       <sc-if value="{{optionsMenuOpen}}" hint-placeholder-val="{{ false }}">
         <div class="menu options-menu" role="menu" aria-label="Options">
+          <sc-if value="{{showUnlockOpt}}" hint-placeholder-val="{{ false }}">
+            <button role="menuitem" sc-camel-on-click="{{openPinPrompt}}" data-action="unlock-editing">
+              <span>Unlock editing</span>
+              <svg class="i s" aria-hidden="true"><use href="#i-lock"></use></svg>
+            </button>
+          </sc-if>
+          <sc-if value="{{showLockOpt}}" hint-placeholder-val="{{ false }}">
+            <button role="menuitem" sc-camel-on-click="{{lockEditing}}" data-action="lock-editing">
+              <span>Lock editing</span>
+              <svg class="i s" aria-hidden="true"><use href="#i-lock"></use></svg>
+            </button>
+          </sc-if>
           <button role="menuitem" sc-camel-on-click="{{refreshData}}" data-action="refresh-data">
             <span>Refresh tracker</span>
           </button>
@@ -1185,6 +1209,25 @@ button.mx-label:hover{color:var(--am-lt)}
     </sc-if>
   </main>
 
+  <sc-if value="{{pinModalOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="modal-wrap" role="dialog" aria-modal="true" aria-label="Enter BroTime PIN">
+      <button class="modal-scrim" aria-label="Close PIN dialog" sc-camel-on-click="{{closePinModal}}" data-action="close-pin-modal"></button>
+      <div class="modal-card">
+        <div class="modal-head">
+          <svg class="i" aria-hidden="true"><use href="#i-lock"></use></svg>
+          <h2>Enter BroTime PIN</h2>
+        </div>
+        <p class="modal-copy">Enter the group PIN once to unlock editing on this device.</p>
+        <input class="pin-in" type="password" inputmode="numeric" autocomplete="one-time-code" placeholder="PIN" value="{{pinValue}}" sc-camel-on-change="{{setPinValue}}" sc-camel-on-key-down="{{pinKeyDown}}" aria-label="Group PIN" data-pin-input>
+        <sc-if value="{{hasPinError}}" hint-placeholder-val="{{ false }}"><div class="modal-err" role="alert">{{pinError}}</div></sc-if>
+        <div class="modal-actions">
+          <button class="btn" sc-camel-on-click="{{closePinModal}}" data-action="cancel-pin">Cancel</button>
+          <button class="btn pri grow" disabled="{{pinBusy}}" sc-camel-on-click="{{submitPin}}" data-action="submit-pin">{{pinSubmitLabel}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
   <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
     <div class="toast" role="status">
       <sc-if value="{{toastPint}}" hint-placeholder-val="{{ false }}"><span class="pint"><svg aria-hidden="true"><use href="#i-pint"></use></svg></span></sc-if>
@@ -1276,7 +1319,7 @@ const MEMBERS = [
    Every people-facing list uses this alphabetical display order instead. */
 const DISPLAY_MEMBERS = [...MEMBERS].sort((a, b) => a.name.localeCompare(b.name));
 const DEFAULT_ACTIVITIES = ['Video Games', 'Poker', 'Disc golf', 'Board games', 'Movie night'];
-const GAME_OPTIONS = ['War Dogs', 'Counter-Strike 2', 'Minecraft', 'Other'];
+const GAME_OPTIONS = ['Wardogs', 'Counter-Strike 2', 'Minecraft', 'Other'];
 const LOCATION_OPTIONS = ['Studio', "Sterling's House", "Adam's House", "Julian's House", "Nathan's House", "Isaiah's House", 'Restaurant', 'Other'];
 const GLASS_INNER = 116; // liquid column height in the glass svg (user units)
 
@@ -1362,8 +1405,14 @@ function findDuplicate(season, form) {
   return season.sessions.find((x) => x.id !== form.editId && x.date === form.date && x.activity.trim().toLowerCase() === a) || null;
 }
 
+function normalizeGame(value) {
+  const trimmed = String(value || '').trim();
+  if (/^war\s*dogs$/i.test(trimmed)) return 'Wardogs';
+  return trimmed;
+}
+
 function selectedGame(form) {
-  return String(form.gameChoice || '').trim();
+  return normalizeGame(form.gameChoice);
 }
 
 function selectedLocation(form) {
@@ -1394,7 +1443,7 @@ function makeSessions(start, masks, activities, firstId, notes) {
     return {
       id: firstId + k,
       date: new Date(Date.UTC(start[0], start[1], start[2] + 7 * k)).toISOString().slice(0, 10),
-      activity: activity, game: activity === 'Video Games' ? 'War Dogs' : '', location: 'Studio', notes: notes[k] || '', att: att,
+      activity: activity, game: activity === 'Video Games' ? 'Wardogs' : '', location: 'Studio', notes: notes[k] || '', att: att,
       attendanceComplete: true
     };
   });
@@ -1426,6 +1475,8 @@ function initialState(demo) {
     histFilter: 'all', historyMode: 'live', ledgerFilter: 'owed', openId: null, menu: null,
     confirmNew: false, confirmDel: false, toast: null,
     share: { status: 'idle', text: '', error: '', id: null },
+    pinRequired: false, unlocked: true,
+    pinModal: { open: false, value: '', error: '', busy: false, pending: null },
     form: blankForm(today), nextId: 5000, today: today
   };
 }
@@ -1465,7 +1516,7 @@ const ACTIONS = {
 
   setField: (S, p) => {
     if (p.field === 'activity' && /^war\s*dogs$/i.test(String(p.value).trim())) {
-      return { patch: { form: { ...S.form, activity: 'Video Games', gameChoice: 'War Dogs' } } };
+      return { patch: { form: { ...S.form, activity: 'Video Games', gameChoice: 'Wardogs' } } };
     }
     if (p.field === 'activity' && String(p.value).trim().toLowerCase() !== S.form.activity.trim().toLowerCase()) {
       return { patch: { form: { ...S.form, activity: p.value, gameChoice: '', gameOther: '' } } };
@@ -1484,7 +1535,7 @@ const ACTIONS = {
     const locationIsPreset = LOCATION_OPTIONS.includes(s.location) && s.location !== 'Other';
     return { patch: { view: 'record', confirmDel: false, form: {
       editId: s.id, date: s.date, activity: s.activity,
-      gameChoice: s.game || '', gameOther: '',
+      gameChoice: normalizeGame(s.game || ''), gameOther: '',
       locationChoice: s.location ? (locationIsPreset ? s.location : 'Other') : '', locationOther: s.location && !locationIsPreset ? s.location : '',
       notes: s.notes || '', att: { ...s.att }
     } } };
@@ -1789,6 +1840,18 @@ const SELECTORS = {
       seasonList: seasonList, canStartSeason: true,
       confirmNew: S.confirmNew, confirmNewOff: !S.confirmNew,
       askNew: bind('askNewSeason'), cancelNew: bind('cancelNewSeason'), startSeason: bind('startSeason'),
+      showUnlockOpt: !!S.pinRequired && !S.unlocked,
+      showLockOpt: !!S.pinRequired && !!S.unlocked,
+      openPinPrompt: bind('openPinModal'),
+      lockEditing: bind('lockEditing'),
+      pinModalOpen: !!(S.pinModal && S.pinModal.open),
+      pinValue: (S.pinModal && S.pinModal.value) || '',
+      pinError: (S.pinModal && S.pinModal.error) || '',
+      hasPinError: !!(S.pinModal && S.pinModal.error),
+      pinBusy: !!(S.pinModal && S.pinModal.busy),
+      pinSubmitLabel: (S.pinModal && S.pinModal.busy) ? 'Checking…' : 'Unlock',
+      closePinModal: bind('closePinModal'),
+      submitPin: bind('submitPin'),
       tabs: tabs,
       isBoard: ctx.view === 'board', isRecord: ctx.view === 'record', isLedger: ctx.view === 'ledger',
       isHistory: ctx.view === 'history', isMember: ctx.view === 'member',
@@ -1881,7 +1944,7 @@ const SELECTORS = {
     const showActivityDetail = !!activityKey && activityKey !== 'mixed activities';
     const savedDetails = S.seasons.flatMap((season) => season.sessions).concat(S.discordEvents || [])
       .filter((event) => String(event.activity || '').trim().toLowerCase() === activityKey)
-      .map((event) => String(event.game || '').trim()).filter(Boolean);
+      .map((event) => normalizeGame(event.game || '')).filter(Boolean);
     const detailNames = [...(isVideoGames ? GAME_OPTIONS.filter((name) => name !== 'Other') : []), ...savedDetails];
     const seenDetails = new Set();
     const detailOptions = detailNames.filter((name) => { const key = name.toLowerCase(); if (seenDetails.has(key)) return false; seenDetails.add(key); return true; }).sort((a, b) => a.localeCompare(b)).map((name) => ({ name }));
@@ -2140,6 +2203,8 @@ class Component extends DCLogic {
       setDate: field('date'), setActivity: field('activity'), setNotes: field('notes'),
       setGameChoice: field('gameChoice'), setGameOther: field('gameOther'),
       setLocationChoice: field('locationChoice'), setLocationOther: field('locationOther'),
+      setPinValue: (e) => this.setState({ pinModal: { ...this.state.pinModal, value: e.target.value, error: '' } }),
+      pinKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.submitPin(); } },
       refreshData: () => { this.dispatch('closeMenu'); this.loadServerState(); }
     };
   }
@@ -2154,6 +2219,30 @@ class Component extends DCLogic {
       this.selectShareFallback();
       return;
     }
+    if (name === 'openPinModal') {
+      this.openPinModal(null);
+      return;
+    }
+    if (name === 'closePinModal') {
+      this.closePinModal();
+      return;
+    }
+    if (name === 'submitPin') {
+      this.submitPin();
+      return;
+    }
+    if (name === 'lockEditing') {
+      this.lockEditing();
+      return;
+    }
+    const needsUnlock = this.state.pinRequired && !this.state.unlocked && (
+      (name === 'nav' && payload && payload.view === 'record') ||
+      ['startEdit', 'askNewSeason', 'saveGathering', 'deleteGathering', 'settleBeer', 'undoBeer', 'startSeason'].includes(name)
+    );
+    if (needsUnlock) {
+      this.openPinModal({ name, payload: payload || {} });
+      return;
+    }
     if (['saveGathering', 'deleteGathering', 'settleBeer', 'undoBeer', 'startSeason'].includes(name)) {
       this.persistAction(name, payload || {});
       return;
@@ -2163,6 +2252,68 @@ class Component extends DCLogic {
     const result = action(this.state, payload || {}) || {};
     if (result.patch) this.setState(result.patch);
     if (result.toast) this.showToast(result.toast.text, !!result.toast.pint);
+  }
+
+  openPinModal(pending, error = '') {
+    this.setState({
+      menu: null,
+      confirmNew: false,
+      pinModal: { open: true, value: '', error: error, busy: false, pending: pending || null }
+    });
+    setTimeout(() => {
+      const input = typeof document !== 'undefined' ? document.querySelector('[data-pin-input]') : null;
+      if (input && typeof input.focus === 'function') input.focus();
+    }, 0);
+  }
+
+  closePinModal() {
+    this.setState({ pinModal: { open: false, value: '', error: '', busy: false, pending: null } });
+  }
+
+  async submitPin() {
+    const modal = this.state.pinModal || {};
+    if (modal.busy) return;
+    const pin = String(modal.value || '').trim();
+    if (!pin) {
+      this.setState({ pinModal: { ...modal, error: 'Enter the PIN.' } });
+      return;
+    }
+    this.setState({ pinModal: { ...modal, busy: true, error: '' } });
+    try {
+      const response = await fetch('/api/unlock', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      await this.readApiJson(response, 'Could not verify the PIN.');
+      const pending = modal.pending;
+      this.setState({
+        unlocked: true,
+        pinModal: { open: false, value: '', error: '', busy: false, pending: null }
+      });
+      this.showToast('Editing unlocked.', false);
+      if (pending && pending.name) {
+        this.dispatch(pending.name, pending.payload || {});
+      }
+    } catch (error) {
+      this.setState({
+        pinModal: { ...modal, busy: false, error: error.message || 'Incorrect PIN.' }
+      });
+    }
+  }
+
+  async lockEditing() {
+    this.setState({ menu: null, confirmNew: false });
+    try {
+      const response = await fetch('/api/lock', { method: 'POST', credentials: 'same-origin' });
+      const result = await this.readApiJson(response, 'Could not lock editing.');
+      const nextView = this.state.view === 'record' ? 'board' : this.state.view;
+      this.setState({ unlocked: !!result.unlocked, view: nextView, confirmDel: false });
+      this.showToast(result.message || 'Editing locked.', false);
+    } catch (error) {
+      this.showToast(error.message || 'Could not lock editing.', false);
+    }
   }
 
   async copyWeeklyRecap(payload) {
@@ -2211,11 +2362,15 @@ class Component extends DCLogic {
 
   /* Agent API + Escape-to-close. Nothing here mutates state except through dispatch(). */
   componentDidMount() {
-    this._onKey = (e) => { if (e.key === 'Escape' && this.state.menu) this.dispatch('closeMenu'); };
+    this._onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      if (this.state.pinModal && this.state.pinModal.open) this.closePinModal();
+      else if (this.state.menu) this.dispatch('closeMenu');
+    };
     document.addEventListener('keydown', this._onKey);
     const snap = () => snapshotOf(buildContext(this.state));
     this._api = {
-      actions: Object.keys(ACTIONS).concat(['copyWeeklyRecap', 'selectShareFallback']),
+      actions: Object.keys(ACTIONS).concat(['copyWeeklyRecap', 'selectShareFallback', 'openPinModal', 'closePinModal', 'submitPin', 'lockEditing']),
       dispatch: (name, payload) => { this.dispatch(name, payload); return snap(); },
       snapshot: snap,
       state: () => JSON.parse(JSON.stringify(this.state))
@@ -2259,6 +2414,8 @@ class Component extends DCLogic {
         dataRefreshing: false,
         syncError: false,
         today: isoToday(),
+        pinRequired: !!data.pinRequired,
+        unlocked: data.unlocked !== false,
         seasons: data.seasons,
         discordMembers: data.discordMembers || [],
         discordEvents: data.discordEvents || [],
@@ -2348,7 +2505,12 @@ class Component extends DCLogic {
       if (name === 'startSeason') this.setState({ view: 'board', viewId: null, menu: null, confirmNew: false, form: blankForm(this.state.today) });
       this.showToast(toastText, toastPint);
     } catch (error) {
-      this.showToast(error.message || 'The change could not be saved.', false);
+      if (error && error.status === 401) {
+        this.setState({ pinRequired: true, unlocked: false });
+        this.openPinModal({ name, payload: payload || {} }, error.message || 'Enter the BroTime PIN to continue.');
+      } else {
+        this.showToast(error.message || 'The change could not be saved.', false);
+      }
     } finally {
       this._mutationPending = false;
     }

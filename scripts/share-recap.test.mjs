@@ -305,3 +305,41 @@ test('selectedGame preserves literal Other, strikesBefore orders same-day edits,
   const template = fs.readFileSync(path.join(root, 'src', 'template.html'), 'utf8');
   assert.doesNotMatch(template, /\{\{r\.confidence\}\}\s*·\s*Discord post/);
 });
+
+test('Wardogs normalizes to one word and locked editing opens the PIN modal then resumes the action', async () => {
+  const context = makeContext({
+    fetch: async (url, init) => {
+      if (url === '/api/unlock') {
+        const body = JSON.parse(init.body);
+        if (body.pin === '7190') return { ok: true, json: async () => ({ ok: true, unlocked: true }) };
+        return { ok: false, status: 401, json: async () => ({ error: 'Incorrect PIN.' }) };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }
+  });
+  assert.equal(context.selectedGame({ gameChoice: 'War Dogs' }), 'Wardogs');
+  assert.equal(context.selectedGame({ gameChoice: '  war   dogs ' }), 'Wardogs');
+  assert.equal(context.selectedGame({ gameChoice: 'wardogs' }), 'Wardogs');
+
+  const component = new context.ComponentForTest({});
+  component.state = { ...context.initialState(false), pinRequired: true, unlocked: false };
+
+  // Tapping Record while locked opens the PIN modal and remembers the pending view
+  component.dispatch('nav', { view: 'record' });
+  assert.equal(component.state.view, 'board');
+  assert.equal(component.state.pinModal.open, true);
+
+  // Wrong PIN keeps modal open with error
+  component.state.pinModal.value = '1111';
+  await component.submitPin();
+  assert.equal(component.state.unlocked, false);
+  assert.equal(component.state.pinModal.error, 'Incorrect PIN.');
+
+  // Correct PIN unlocks, closes modal, and opens Record automatically
+  component.state.pinModal.value = '7190';
+  await component.submitPin();
+  assert.equal(component.state.unlocked, true);
+  assert.equal(component.state.pinModal.open, false);
+  assert.equal(component.state.view, 'record');
+  clearTimeout(component._toastTimer);
+});

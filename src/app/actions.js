@@ -32,7 +32,7 @@ const ACTIONS = {
 
   setField: (S, p) => {
     if (p.field === 'activity' && /^war\s*dogs$/i.test(String(p.value).trim())) {
-      return { patch: { form: { ...S.form, activity: 'Video Games', gameChoice: 'War Dogs' } } };
+      return { patch: { form: { ...S.form, activity: 'Video Games', gameChoice: 'Wardogs' } } };
     }
     if (p.field === 'activity' && String(p.value).trim().toLowerCase() !== S.form.activity.trim().toLowerCase()) {
       return { patch: { form: { ...S.form, activity: p.value, gameChoice: '', gameOther: '' } } };
@@ -51,7 +51,7 @@ const ACTIONS = {
     const locationIsPreset = LOCATION_OPTIONS.includes(s.location) && s.location !== 'Other';
     return { patch: { view: 'record', confirmDel: false, form: {
       editId: s.id, date: s.date, activity: s.activity,
-      gameChoice: s.game || '', gameOther: '',
+      gameChoice: normalizeGame(s.game || ''), gameOther: '',
       locationChoice: s.location ? (locationIsPreset ? s.location : 'Other') : '', locationOther: s.location && !locationIsPreset ? s.location : '',
       notes: s.notes || '', att: { ...s.att }
     } } };

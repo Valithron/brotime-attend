@@ -100,6 +100,18 @@
 
       <sc-if value="{{optionsMenuOpen}}" hint-placeholder-val="{{ false }}">
         <div class="menu options-menu" role="menu" aria-label="Options">
+          <sc-if value="{{showUnlockOpt}}" hint-placeholder-val="{{ false }}">
+            <button role="menuitem" sc-camel-on-click="{{openPinPrompt}}" data-action="unlock-editing">
+              <span>Unlock editing</span>
+              <svg class="i s" aria-hidden="true"><use href="#i-lock"></use></svg>
+            </button>
+          </sc-if>
+          <sc-if value="{{showLockOpt}}" hint-placeholder-val="{{ false }}">
+            <button role="menuitem" sc-camel-on-click="{{lockEditing}}" data-action="lock-editing">
+              <span>Lock editing</span>
+              <svg class="i s" aria-hidden="true"><use href="#i-lock"></use></svg>
+            </button>
+          </sc-if>
           <button role="menuitem" sc-camel-on-click="{{refreshData}}" data-action="refresh-data">
             <span>Refresh tracker</span>
           </button>
@@ -612,6 +624,25 @@
       </section>
     </sc-if>
   </main>
+
+  <sc-if value="{{pinModalOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="modal-wrap" role="dialog" aria-modal="true" aria-label="Enter BroTime PIN">
+      <button class="modal-scrim" aria-label="Close PIN dialog" sc-camel-on-click="{{closePinModal}}" data-action="close-pin-modal"></button>
+      <div class="modal-card">
+        <div class="modal-head">
+          <svg class="i" aria-hidden="true"><use href="#i-lock"></use></svg>
+          <h2>Enter BroTime PIN</h2>
+        </div>
+        <p class="modal-copy">Enter the group PIN once to unlock editing on this device.</p>
+        <input class="pin-in" type="password" inputmode="numeric" autocomplete="one-time-code" placeholder="PIN" value="{{pinValue}}" sc-camel-on-change="{{setPinValue}}" sc-camel-on-key-down="{{pinKeyDown}}" aria-label="Group PIN" data-pin-input>
+        <sc-if value="{{hasPinError}}" hint-placeholder-val="{{ false }}"><div class="modal-err" role="alert">{{pinError}}</div></sc-if>
+        <div class="modal-actions">
+          <button class="btn" sc-camel-on-click="{{closePinModal}}" data-action="cancel-pin">Cancel</button>
+          <button class="btn pri grow" disabled="{{pinBusy}}" sc-camel-on-click="{{submitPin}}" data-action="submit-pin">{{pinSubmitLabel}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
 
   <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
     <div class="toast" role="status">

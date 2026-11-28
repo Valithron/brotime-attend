@@ -1,8 +1,33 @@
 import { ApiError, json, readJson, requireSameOrigin } from "../_lib/http.js";
 import { currentSeason, loadAppState, validDate, validateGathering } from "../_lib/db.js";
+import { clearEditCookie, configuredPin, createEditCookie, hasValidEditSession, isPinEnabled, requireEditAccess, verifySecret } from "../_lib/auth.js";
+
+async function unlockEditing(request, env) {
+  requireSameOrigin(request);
+  if (!isPinEnabled(env)) {
+    return json({ ok: true, pinRequired: false, unlocked: true, message: "Editing is already open." });
+  }
+  const body = await readJson(request);
+  const provided = typeof body?.pin === "string" ? body.pin.trim() : "";
+  if (!provided) throw new ApiError(400, "Enter the PIN.");
+  const valid = await verifySecret(provided, configuredPin(env));
+  if (!valid) throw new ApiError(401, "Incorrect PIN.");
+  const cookie = await createEditCookie(request, env);
+  return json({ ok: true, pinRequired: true, unlocked: true, message: "Editing unlocked." }, 200, { "set-cookie": cookie });
+}
+
+async function lockEditing(request, env) {
+  requireSameOrigin(request);
+  return json(
+    { ok: true, pinRequired: isPinEnabled(env), unlocked: !isPinEnabled(env), message: "Editing locked." },
+    200,
+    { "set-cookie": clearEditCookie(request) }
+  );
+}
 
 async function writeGathering(request, env, existingId = null) {
   requireSameOrigin(request);
+  await requireEditAccess(request, env);
   const body = await readJson(request);
   const memberRows = await env.DB.prepare("SELECT id FROM members WHERE is_active = 1 ORDER BY sort_order").all();
   const memberIds = (memberRows.results || []).map((row) => row.id);
@@ -56,6 +81,7 @@ function mountainYear() {
 
 async function createSeason(request, env) {
   requireSameOrigin(request);
+  await requireEditAccess(request, env);
   const season = await currentSeason(env.DB);
   const activeYear = Number(season.name);
   const currentYear = mountainYear();
@@ -69,6 +95,7 @@ async function createSeason(request, env) {
 
 async function createPayment(request, env) {
   requireSameOrigin(request);
+  await requireEditAccess(request, env);
   const body = await readJson(request);
   const memberId = typeof body?.memberId === "string" ? body.memberId : "";
   if (!memberId) throw new ApiError(400, "Member is required.");
@@ -83,6 +110,7 @@ async function createPayment(request, env) {
 
 async function reversePayment(request, env) {
   requireSameOrigin(request);
+  await requireEditAccess(request, env);
   const body = await readJson(request);
   const memberId = typeof body?.memberId === "string" ? body.memberId : "";
   if (!memberId) throw new ApiError(400, "Member is required.");
@@ -96,6 +124,7 @@ async function reversePayment(request, env) {
 
 async function deleteGathering(request, env, existingId) {
   requireSameOrigin(request);
+  await requireEditAccess(request, env);
   if (!/^\d+$/.test(existingId)) throw new ApiError(400, "Gathering id is invalid.");
   const season = await currentSeason(env.DB);
   const result = await env.DB.prepare("DELETE FROM gatherings WHERE id = ? AND season_id = ?").bind(Number(existingId), season.id).run();
@@ -107,9 +136,15 @@ async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
   if (path === "/api/state" && request.method === "GET") {
-    return json(await loadAppState(env.DB, { liveOnly: url.searchParams.get("scope") === "live" }));
+    const [state, unlocked] = await Promise.all([
+      loadAppState(env.DB, { liveOnly: url.searchParams.get("scope") === "live" }),
+      hasValidEditSession(request, env)
+    ]);
+    return json({ ...state, pinRequired: isPinEnabled(env), unlocked }, 200, { vary: "Cookie" });
   }
   if (!path.startsWith("/api/")) throw new ApiError(404, "Route not found.");
+  if (path === "/api/unlock" && request.method === "POST") return unlockEditing(request, env);
+  if (path === "/api/lock" && request.method === "POST") return lockEditing(request, env);
   if (path === "/api/gatherings" && request.method === "POST") return writeGathering(request, env);
   const gatheringMatch = path.match(/^\/api\/gatherings\/([^/]+)$/);
   if (gatheringMatch && request.method === "PUT") {

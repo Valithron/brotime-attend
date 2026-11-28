@@ -79,8 +79,14 @@ function findDuplicate(season, form) {
   return season.sessions.find((x) => x.id !== form.editId && x.date === form.date && x.activity.trim().toLowerCase() === a) || null;
 }
 
+function normalizeGame(value) {
+  const trimmed = String(value || '').trim();
+  if (/^war\s*dogs$/i.test(trimmed)) return 'Wardogs';
+  return trimmed;
+}
+
 function selectedGame(form) {
-  return String(form.gameChoice || '').trim();
+  return normalizeGame(form.gameChoice);
 }
 
 function selectedLocation(form) {
