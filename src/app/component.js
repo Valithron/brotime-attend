@@ -69,6 +69,7 @@ class Component extends DCLogic {
   }
 
   openPinModal(pending, error = '') {
+    this._lastFocus = typeof document !== 'undefined' ? document.activeElement : null;
     this.setState({
       menu: null,
       confirmNew: false,
@@ -81,7 +82,12 @@ class Component extends DCLogic {
   }
 
   closePinModal() {
+    const prev = this._lastFocus;
+    this._lastFocus = null;
     this.setState({ pinModal: { open: false, value: '', error: '', busy: false, pending: null } });
+    setTimeout(() => {
+      if (prev && prev.isConnected && typeof prev.focus === 'function') prev.focus();
+    }, 0);
   }
 
   async submitPin() {
@@ -174,12 +180,35 @@ class Component extends DCLogic {
     this._toastTimer = setTimeout(() => this.setState({ toast: null }), 3600);
   }
 
-  /* Agent API + Escape-to-close. Nothing here mutates state except through dispatch(). */
+  /* Agent API + Escape-to-close + PIN modal focus trap. Nothing here mutates state except through dispatch(). */
   componentDidMount() {
     this._onKey = (e) => {
-      if (e.key !== 'Escape') return;
-      if (this.state.pinModal && this.state.pinModal.open) this.closePinModal();
-      else if (this.state.menu) this.dispatch('closeMenu');
+      if (this.state.pinModal && this.state.pinModal.open) {
+        if (e.key === 'Escape') {
+          this.closePinModal();
+          return;
+        }
+        if (e.key === 'Tab') {
+          const card = typeof document !== 'undefined' ? document.querySelector('.modal-card') : null;
+          if (!card) return;
+          const focusables = Array.from(card.querySelectorAll('input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+          if (!focusables.length) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          const active = document.activeElement;
+          if (e.shiftKey) {
+            if (active === first || !card.contains(active)) {
+              e.preventDefault();
+              last.focus();
+            }
+          } else if (active === last || !card.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
+      if (e.key === 'Escape' && this.state.menu) this.dispatch('closeMenu');
     };
     document.addEventListener('keydown', this._onKey);
     const snap = () => snapshotOf(buildContext(this.state));
@@ -264,6 +293,8 @@ class Component extends DCLogic {
     let url = '';
     let method = 'POST';
     let body = null;
+    const activeSeason = currentSeason(S);
+    const expectedSeasonId = activeSeason && typeof activeSeason.id === 'number' ? activeSeason.id : undefined;
     if (name === 'saveGathering') {
       const f = S.form;
       const activity = normalizeActivity(f.activity);
@@ -275,19 +306,22 @@ class Component extends DCLogic {
         game: activity.toLowerCase() === 'mixed activities' ? '' : selectedGame(f, S.seasons),
         location: selectedLocation(f, S.seasons),
         notes: f.notes,
-        attendance: f.att
+        attendance: f.att,
+        expectedSeasonId: expectedSeasonId,
+        expectedSnapshot: f.editId != null ? f.editSnapshot : undefined
       };
     } else if (name === 'deleteGathering') {
-      url = '/api/gatherings/' + encodeURIComponent(S.form.editId);
+      url = '/api/gatherings/' + encodeURIComponent(S.form.editId) + (expectedSeasonId != null ? '?expectedSeasonId=' + encodeURIComponent(expectedSeasonId) : '');
       method = 'DELETE';
     } else if (name === 'settleBeer') {
       url = '/api/payments';
-      body = { memberId: payload.id, paidOn: isoToday() };
+      body = { memberId: payload.id, paidOn: isoToday(), expectedSeasonId: expectedSeasonId };
     } else if (name === 'undoBeer') {
       url = '/api/payments/reverse';
-      body = { memberId: payload.id };
+      body = { memberId: payload.id, expectedSeasonId: expectedSeasonId };
     } else if (name === 'startSeason') {
       url = '/api/seasons';
+      body = expectedSeasonId != null ? { expectedSeasonId: expectedSeasonId } : null;
     } else {
       return;
     }
@@ -301,7 +335,23 @@ class Component extends DCLogic {
         body: body ? JSON.stringify(body) : undefined
       });
       const result = await this.readApiJson(response, 'The change could not be saved.');
-      await this.loadServerState();
+      const reloaded = await this.loadServerState();
+      if (!reloaded) {
+        const fallbackPatch = { dataRefreshing: true, syncError: true, confirmDel: false };
+        if (name === 'saveGathering' || name === 'deleteGathering') {
+          fallbackPatch.view = 'history';
+          fallbackPatch.form = blankForm(this.state.today);
+        }
+        if (name === 'startSeason') {
+          fallbackPatch.view = 'board';
+          fallbackPatch.viewId = null;
+          fallbackPatch.menu = null;
+          fallbackPatch.confirmNew = false;
+        }
+        this.setState(fallbackPatch);
+        this.showToast('Saved, but could not refresh live attendance. Tap Refresh before sharing or editing.', false);
+        return;
+      }
       let toastText = result.message || 'Saved.';
       let toastPint = false;
       if (name === 'saveGathering') {

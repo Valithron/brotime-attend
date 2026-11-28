@@ -3,6 +3,7 @@ import test from "node:test";
 import { onRequest } from "../functions/api/[[path]].js";
 import { ApiError } from "../functions/_lib/http.js";
 import { loadAppState, validDate, validateGathering } from "../functions/_lib/db.js";
+import { createEditCookie, hasValidEditSession } from "../functions/_lib/auth.js";
 
 const members = ["s", "a", "j", "n", "i"].map((id) => ({ id }));
 const attendance = { s: true, a: false, j: true, n: true, i: false };
@@ -384,7 +385,7 @@ test("when EDIT_PIN is configured, reads stay public while writes require a vali
   });
   assert.equal(unlockRes.status, 200);
   const setCookie = unlockRes.headers.get("set-cookie") || "";
-  assert.match(setCookie, /brotime_edit=[a-f0-9]{32}\.[a-f0-9]{64}/);
+  assert.match(setCookie, /brotime_edit=v2\.[a-f0-9]{32}\.\d{9,12}\.[a-f0-9]{64}/);
   assert.match(setCookie, /HttpOnly/i);
   assert.match(setCookie, /Secure/i);
   const cookiePair = setCookie.split(";")[0];
@@ -427,4 +428,79 @@ test("when EDIT_PIN is configured, reads stay public while writes require a vali
   });
   assert.equal(lockRes.status, 200);
   assert.match(lockRes.headers.get("set-cookie") || "", /Max-Age=0/i);
+});
+
+test("edit cookies enforce expiration on the server and reject stale-year or concurrent overwrites", async () => {
+  const pinEnv = { EDIT_PIN: "7190" };
+  const req = new Request("https://brotime719.com/api/unlock");
+  const cookieHeader = await createEditCookie(req, pinEnv, { nowSec: 1700000000, maxAge: 60 });
+  const cookiePair = cookieHeader.split(";")[0];
+  const withCookie = new Request("https://brotime719.com/api/state", { headers: { cookie: cookiePair } });
+  assert.equal(await hasValidEditSession(withCookie, pinEnv, 1700000030), true);
+  assert.equal(await hasValidEditSession(withCookie, pinEnv, 1700000061), false);
+
+  // Stale-year tab save rejected with 409
+  const staleSeasonDb = new FakeDatabase();
+  staleSeasonDb.currentSeason = { id: 2, name: "2027" };
+  const staleRes = await onRequest({
+    request: new Request("https://brotime719.com/api/gatherings", {
+      method: "POST",
+      headers: { origin: "https://brotime719.com", "content-type": "application/json" },
+      body: JSON.stringify({ date: "2026-12-20", activity: "Poker", game: "Texas Hold'em", location: "Studio", attendance, expectedSeasonId: 1 })
+    }),
+    env: env(staleSeasonDb)
+  });
+  assert.equal(staleRes.status, 409);
+
+  // Concurrent edit conflict rejected with 409 when expectedSnapshot differs from current DB row
+  const currentRow = { id: 71, date: "2026-10-25", activity: "Video Games", game: "Wardogs", location: "Studio", notes: "updated by someone else" };
+  const currentAttRows = [
+    { member_id: "s", present: 1 }, { member_id: "a", present: 1 }, { member_id: "j", present: 1 }, { member_id: "n", present: 1 }, { member_id: "i", present: 1 }
+  ];
+  const conflictDb = {
+    prepare(sql) {
+      return {
+        bind() { return this; },
+        async first() {
+          if (sql.includes("FROM seasons WHERE is_current")) return { id: 1, name: "2026" };
+          if (sql.includes("FROM gatherings WHERE season_id = ? AND date = ?")) return null;
+          if (sql.includes("SELECT id, date, activity, notes, game, location FROM gatherings")) return currentRow;
+          return null;
+        },
+        async all() {
+          if (sql.includes("FROM members WHERE is_active")) return { results: members };
+          if (sql.includes("FROM attendance WHERE gathering_id")) return { results: currentAttRows };
+          return { results: [] };
+        }
+      };
+    },
+    async batch() { return [{ results: [{ id: 71 }] }]; }
+  };
+  const conflictRes = await onRequest({
+    request: new Request("https://brotime719.com/api/gatherings/71", {
+      method: "PUT",
+      headers: { origin: "https://brotime719.com", "content-type": "application/json" },
+      body: JSON.stringify({
+        date: "2026-10-25", activity: "Video Games", game: "Wardogs", location: "Studio", notes: "my edit", attendance,
+        expectedSeasonId: 1,
+        expectedSnapshot: { date: "2026-10-25", activity: "Video Games", game: "Wardogs", location: "Studio", notes: "old note", attendance }
+      })
+    }),
+    env: env(conflictDb)
+  });
+  assert.equal(conflictRes.status, 409);
+
+  const okEditRes = await onRequest({
+    request: new Request("https://brotime719.com/api/gatherings/71", {
+      method: "PUT",
+      headers: { origin: "https://brotime719.com", "content-type": "application/json" },
+      body: JSON.stringify({
+        date: "2026-10-25", activity: "Video Games", game: "Wardogs", location: "Studio", notes: "my edit", attendance,
+        expectedSeasonId: 1,
+        expectedSnapshot: { date: "2026-10-25", activity: "Video Games", game: "Wardogs", location: "Studio", notes: "updated by someone else", attendance: { s: true, a: true, j: true, n: true, i: true } }
+      })
+    }),
+    env: env(conflictDb)
+  });
+  assert.equal(okEditRes.status, 200);
 });

@@ -1,7 +1,8 @@
 import { ApiError } from "./http.js";
 
 const COOKIE_NAME = "brotime_edit";
-const TOKEN_PREFIX = "brotime-edit:v1:";
+const TOKEN_VERSION = "v2";
+const TOKEN_PREFIX = "brotime-edit:v2:";
 const COOKIE_MAX_AGE = 31536000; // 1 year
 
 const encoder = new TextEncoder();
@@ -38,7 +39,7 @@ export async function verifySecret(provided, expected) {
   return timingSafeEqualBytes(providedHash, expectedHash);
 }
 
-async function signNonce(nonce, pin) {
+async function signTokenPayload(nonce, exp, pin) {
   const key = await crypto.subtle.importKey(
     "raw",
     encoder.encode(pin),
@@ -46,7 +47,7 @@ async function signNonce(nonce, pin) {
     false,
     ["sign"]
   );
-  const sig = await crypto.subtle.sign("HMAC", key, encoder.encode(TOKEN_PREFIX + nonce));
+  const sig = await crypto.subtle.sign("HMAC", key, encoder.encode(`${TOKEN_PREFIX}${nonce}:${exp}`));
   return toHex(sig);
 }
 
@@ -63,14 +64,15 @@ function parseCookies(header) {
   return out;
 }
 
-export async function createEditCookie(request, env) {
+export async function createEditCookie(request, env, { nowSec = Math.floor(Date.now() / 1000), maxAge = COOKIE_MAX_AGE } = {}) {
   const pin = configuredPin(env);
   const nonceBytes = new Uint8Array(16);
   crypto.getRandomValues(nonceBytes);
   const nonce = toHex(nonceBytes);
-  const sig = await signNonce(nonce, pin);
+  const exp = Math.floor(nowSec) + Math.floor(maxAge);
+  const sig = await signTokenPayload(nonce, exp, pin);
   const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
-  return `${COOKIE_NAME}=${nonce}.${sig}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE}${secure}`;
+  return `${COOKIE_NAME}=${TOKEN_VERSION}.${nonce}.${exp}.${sig}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(maxAge)}${secure}`;
 }
 
 export function clearEditCookie(request) {
@@ -78,15 +80,21 @@ export function clearEditCookie(request) {
   return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
 }
 
-export async function hasValidEditSession(request, env) {
+export async function hasValidEditSession(request, env, nowSec = Math.floor(Date.now() / 1000)) {
   const pin = configuredPin(env);
   if (!pin) return true;
   const cookies = parseCookies(request.headers.get("cookie"));
   const raw = cookies[COOKIE_NAME];
-  if (!raw || !raw.includes(".")) return false;
-  const [nonce, sig] = raw.split(".");
-  if (!/^[a-f0-9]{32}$/.test(nonce) || !/^[a-f0-9]{64}$/.test(sig)) return false;
-  const expected = await signNonce(nonce, pin);
+  if (!raw) return false;
+  const parts = raw.split(".");
+  if (parts.length !== 4) return false;
+  const [version, nonce, expRaw, sig] = parts;
+  if (version !== TOKEN_VERSION || !/^[a-f0-9]{32}$/.test(nonce) || !/^\d{9,12}$/.test(expRaw) || !/^[a-f0-9]{64}$/.test(sig)) {
+    return false;
+  }
+  const exp = Number(expRaw);
+  if (!Number.isFinite(exp) || exp <= nowSec) return false;
+  const expected = await signTokenPayload(nonce, exp, pin);
   return verifySecret(sig, expected);
 }
 

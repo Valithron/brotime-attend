@@ -25,6 +25,26 @@ async function lockEditing(request, env) {
   );
 }
 
+function assertExpectedSeason(season, expectedSeasonId) {
+  if (expectedSeasonId == null || expectedSeasonId === "") return;
+  if (Number(expectedSeasonId) !== Number(season.id)) {
+    throw new ApiError(409, "The active year changed in another tab. Refresh the tracker first.");
+  }
+}
+
+function normalizeSnapshot(raw, memberIds) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const att = raw.attendance && typeof raw.attendance === "object" ? raw.attendance : {};
+  return JSON.stringify([
+    String(raw.date || ""),
+    String(raw.activity || "").trim().toLowerCase(),
+    String(raw.game || "").trim(),
+    String(raw.location || "").trim(),
+    String(raw.notes || "").trim(),
+    memberIds.map((id) => !!att[id])
+  ]);
+}
+
 async function writeGathering(request, env, existingId = null) {
   requireSameOrigin(request);
   await requireEditAccess(request, env);
@@ -33,6 +53,7 @@ async function writeGathering(request, env, existingId = null) {
   const memberIds = (memberRows.results || []).map((row) => row.id);
   const gathering = validateGathering(body, memberIds);
   const season = await currentSeason(env.DB);
+  assertExpectedSeason(season, body.expectedSeasonId);
   const duplicate = await env.DB.prepare(
     "SELECT id FROM gatherings WHERE season_id = ? AND date = ? AND activity = ? COLLATE NOCASE AND id != COALESCE(?, -1) LIMIT 1"
   ).bind(season.id, gathering.date, gathering.activity, existingId).first();
@@ -49,8 +70,20 @@ async function writeGathering(request, env, existingId = null) {
       ).bind(memberId, gathering.attendance[memberId] ? 1 : 0, null, season.id, gathering.date, gathering.activity));
     }
   } else {
-    const exists = await env.DB.prepare("SELECT id FROM gatherings WHERE id = ? AND season_id = ? LIMIT 1").bind(existingId, season.id).first();
+    const exists = await env.DB.prepare("SELECT id, date, activity, notes, game, location FROM gatherings WHERE id = ? AND season_id = ? LIMIT 1").bind(existingId, season.id).first();
     if (!exists) throw new ApiError(404, "Gathering not found in the current season.");
+    if (body.expectedSnapshot) {
+      const currentAttRows = await env.DB.prepare("SELECT member_id, present FROM attendance WHERE gathering_id = ?").bind(existingId).all();
+      const currentAtt = Object.fromEntries(memberIds.map((id) => [id, false]));
+      for (const row of currentAttRows.results || []) {
+        if (Object.hasOwn(currentAtt, row.member_id)) currentAtt[row.member_id] = !!row.present;
+      }
+      const actualSnap = normalizeSnapshot({ ...exists, attendance: currentAtt }, memberIds);
+      const expectedSnap = normalizeSnapshot(body.expectedSnapshot, memberIds);
+      if (expectedSnap && actualSnap !== expectedSnap) {
+        throw new ApiError(409, "Someone else updated this gathering while you were editing. Refresh before saving.");
+      }
+    }
     statements = [env.DB.prepare(
       "UPDATE gatherings SET date = ?, activity = ?, notes = ?, game = ?, location = ? WHERE id = ? AND season_id = ?"
     ).bind(gathering.date, gathering.activity, gathering.notes, gathering.game, gathering.location, existingId, season.id)];
@@ -82,7 +115,12 @@ function mountainYear() {
 async function createSeason(request, env) {
   requireSameOrigin(request);
   await requireEditAccess(request, env);
+  let body = null;
+  if ((request.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
+    body = await readJson(request);
+  }
   const season = await currentSeason(env.DB);
+  assertExpectedSeason(season, body?.expectedSeasonId);
   const activeYear = Number(season.name);
   const currentYear = mountainYear();
   const name = String(Math.max(currentYear, Number.isInteger(activeYear) ? activeYear + 1 : currentYear));
@@ -104,6 +142,7 @@ async function createPayment(request, env) {
   const member = await env.DB.prepare("SELECT name FROM members WHERE id = ? AND is_active = 1 LIMIT 1").bind(memberId).first();
   if (!member) throw new ApiError(404, "Active member not found.");
   const season = await currentSeason(env.DB);
+  assertExpectedSeason(season, body?.expectedSeasonId);
   await env.DB.prepare("INSERT INTO beer_payments (season_id, member_id, paid_on, recorded_by_discord_id) VALUES (?, ?, ?, ?)").bind(season.id, memberId, paidOn, null).run();
   return json({ ok: true, message: member.name + " settled a beer." });
 }
@@ -115,6 +154,7 @@ async function reversePayment(request, env) {
   const memberId = typeof body?.memberId === "string" ? body.memberId : "";
   if (!memberId) throw new ApiError(400, "Member is required.");
   const season = await currentSeason(env.DB);
+  assertExpectedSeason(season, body?.expectedSeasonId);
   const payment = await env.DB.prepare("SELECT id FROM beer_payments WHERE season_id = ? AND member_id = ? AND reversed_at IS NULL ORDER BY paid_on DESC, id DESC LIMIT 1").bind(season.id, memberId).first();
   if (!payment) throw new ApiError(404, "There is no payment to undo.");
   await env.DB.prepare("UPDATE beer_payments SET reversed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), reversed_by_discord_id = ? WHERE id = ? AND reversed_at IS NULL").bind(null, payment.id).run();
@@ -127,6 +167,7 @@ async function deleteGathering(request, env, existingId) {
   await requireEditAccess(request, env);
   if (!/^\d+$/.test(existingId)) throw new ApiError(400, "Gathering id is invalid.");
   const season = await currentSeason(env.DB);
+  assertExpectedSeason(season, new URL(request.url).searchParams.get("expectedSeasonId"));
   const result = await env.DB.prepare("DELETE FROM gatherings WHERE id = ? AND season_id = ?").bind(Number(existingId), season.id).run();
   if (!result.meta?.changes) throw new ApiError(404, "Gathering not found in the current season.");
   return json({ ok: true, message: "Gathering deleted." });

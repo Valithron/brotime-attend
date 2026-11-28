@@ -66,7 +66,8 @@ const ACTIONS = {
       editId: s.id, date: s.date, activity: activity,
       gameChoice: cleanGame ? (matchedGame || 'Other') : '', gameOther: cleanGame && !matchedGame ? cleanGame : '',
       locationChoice: s.location ? (matchedLoc || 'Other') : '', locationOther: s.location && !matchedLoc ? s.location : '',
-      notes: s.notes || '', att: { ...s.att }
+      notes: s.notes || '', att: { ...s.att },
+      editSnapshot: { date: s.date, activity: s.activity, game: s.game || '', location: s.location || '', notes: s.notes || '', attendance: { ...s.att } }
     } } };
   },
   cancelEdit: (S) => ({ patch: { view: 'history', confirmDel: false, form: blankForm(S.today) } }),

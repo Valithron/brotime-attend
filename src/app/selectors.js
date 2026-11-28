@@ -163,7 +163,9 @@ function buildShareContext(S, season) {
     disabled: !complete,
     fallbackVisible: status === 'fallback' && !!saved.text,
     blockedText: session ? 'Complete attendance for ' + shareDate(session.date) + ' before sharing.' : '',
-    aria: complete ? 'Copy weekly recap for ' + shareDate(session.date) : (session ? 'Complete attendance for ' + shareDate(session.date) + ' before sharing' : 'No completed gathering to share')
+    aria: complete
+      ? (status === 'copied' ? 'Copied weekly recap for ' : 'Copy weekly recap for ') + shareDate(session.date)
+      : (session ? 'Copy weekly recap unavailable until attendance for ' + shareDate(session.date) + ' is complete' : 'Copy weekly recap unavailable')
   };
 }
 
@@ -254,7 +256,7 @@ const SELECTORS = {
       viewKey: ctx.view, roleKey: 'public', seasonKey: ctx.season.id,
       seasonName: ctx.season.name, viewingClosed: !!ctx.season.closed, seasonCount: ctx.C.count,
       seasonIcon: ctx.season.closed ? 'i-lock' : 'i-cal',
-      seasonAria: 'Year: ' + ctx.season.name + ', ' + plural(ctx.C.count, 'gathering', 'gatherings') + (ctx.season.closed ? ', archived' : ''),
+      seasonAria: ctx.season.name + ', ' + plural(ctx.C.count, 'gathering', 'gatherings') + (ctx.season.closed ? ', archived' : '') + ', switch year',
       menuOpen: S.menu !== null, seasonMenuOpen: S.menu === 'season', optionsMenuOpen: S.menu === 'options',
       closeMenu: bind('closeMenu'),
       toggleSeasonMenu: bind('toggleMenu', { menu: 'season' }),
@@ -295,7 +297,7 @@ const SELECTORS = {
         id: m.id, name: m.name, pctText: m.pctText, strikes: m.strikes, owed: m.owed, pints: m.pints, strikeLabel: m.strikeLabel,
         rank: C.count ? rank : '', cls: m.strikes === STRIKE_LIMIT - 1 ? 'hot' : '',
         shift: liquidShift(m.strikes), liqCls: liquidClass(m.strikes),
-        aria: (C.count ? 'Rank ' + rank + ', ' : '') + m.name + ', ' + m.pctText + ' attendance, ' + m.strikeLabel + owedText + paidText,
+        aria: m.name + ', ' + m.pctText + ' attendance' + (C.count ? ', rank ' + rank : '') + ', ' + m.strikeLabel + owedText + paidText,
         open: bind('openMember', { id: m.id })
       };
     });
@@ -449,7 +451,7 @@ const SELECTORS = {
       history.push(sessionRow(ctx, bind, r));
     });
     const histFilters = [{ key: 'all', label: 'All', aria: 'All gatherings', on: hf === 'all', hasAvatar: false, initial: '', cls: hf === 'all' ? 'on' : '', pick: bind('filterHistory', { id: 'all' }) }]
-      .concat(DISPLAY_MEMBERS.map((m) => ({ key: m.id, label: m.name, aria: 'Gatherings missed by ' + m.name, on: hf === m.id, hasAvatar: true, initial: m.name[0], cls: hf === m.id ? 'on' : '', pick: bind('filterHistory', { id: m.id }) })));
+      .concat(DISPLAY_MEMBERS.map((m) => ({ key: m.id, label: m.name, aria: m.name + ', gatherings missed', on: hf === m.id, hasAvatar: true, initial: m.name[0], cls: hf === m.id ? 'on' : '', pick: bind('filterHistory', { id: m.id }) })));
     const archiveMembers = [...(ctx.S.discordMembers || [])].sort((a, b) => a.name.localeCompare(b.name));
     const archiveRows = [];
     const entries = [

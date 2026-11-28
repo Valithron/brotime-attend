@@ -212,7 +212,7 @@ button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
 
 /* ---------- shell: rail on desktop, top bar + bottom nav on phone ---------- */
 .shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
-.side{position:sticky;top:0;height:100vh;align-self:start;display:flex;flex-direction:column;gap:22px;padding:22px 14px;background:var(--s1);border-right:1px solid var(--line)}
+.side{position:sticky;top:0;z-index:30;height:100vh;align-self:start;display:flex;flex-direction:column;gap:22px;padding:22px 14px;background:var(--s1);border-right:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;padding:0 8px;font:700 26px/.95 var(--f-disp);text-transform:uppercase;letter-spacing:.05em}
 .brand b{color:var(--am);font-weight:700}
 .brand svg{width:30px;height:30px;flex:none;color:var(--am)}
@@ -516,7 +516,7 @@ button.mx-label:hover{color:var(--am-lt)}
   :root{--gh:84px}
   .shell{display:block}
   .side{position:static;height:auto;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-right:0;border-bottom:1px solid var(--line)}
-  .brand{font-size:22px;padding:0}
+  .brand{font-size:22px;padding:0;min-width:0}
   .brand svg{width:26px;height:26px}
   .tools{margin-top:0}
   .tools .seasonbtn{padding:0 12px;flex:none;max-width:52vw}
@@ -571,6 +571,24 @@ button.mx-label:hover{color:var(--am-lt)}
   .discord-person{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 10px}
   .discord-person .nm{grid-column:1/-1}
   .discord-row .archive-count{flex:1 1 100%}
+}
+@media (max-width:400px){
+  :root{--gh:72px}
+  .side{padding:8px 10px;gap:6px}
+  .brand{font-size:17px;gap:6px}
+  .brand svg{width:22px;height:22px}
+  .tools{gap:6px;flex:none}
+  .tools .seasonbtn{padding:0 10px;min-height:40px;font-size:14px}
+  .tools .btn.ico{width:40px;min-height:40px}
+  .content{padding:14px 10px calc(120px + env(safe-area-inset-bottom,0px))}
+  .bench{gap:2px}
+  .seat-name{font-size:12px;letter-spacing:0}
+  .seat-pct{font-size:20px}
+  .mx-label{flex:0 0 106px;padding-left:10px;font-size:15px}
+  .row-head{gap:8px;padding:10px}
+  .rcs{gap:4px}
+  .rc{width:26px;height:26px;font-size:14px}
+  .lane .seg{flex:0 0 132px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -1647,7 +1665,8 @@ const ACTIONS = {
       editId: s.id, date: s.date, activity: activity,
       gameChoice: cleanGame ? (matchedGame || 'Other') : '', gameOther: cleanGame && !matchedGame ? cleanGame : '',
       locationChoice: s.location ? (matchedLoc || 'Other') : '', locationOther: s.location && !matchedLoc ? s.location : '',
-      notes: s.notes || '', att: { ...s.att }
+      notes: s.notes || '', att: { ...s.att },
+      editSnapshot: { date: s.date, activity: s.activity, game: s.game || '', location: s.location || '', notes: s.notes || '', attendance: { ...s.att } }
     } } };
   },
   cancelEdit: (S) => ({ patch: { view: 'history', confirmDel: false, form: blankForm(S.today) } }),
@@ -1851,7 +1870,9 @@ function buildShareContext(S, season) {
     disabled: !complete,
     fallbackVisible: status === 'fallback' && !!saved.text,
     blockedText: session ? 'Complete attendance for ' + shareDate(session.date) + ' before sharing.' : '',
-    aria: complete ? 'Copy weekly recap for ' + shareDate(session.date) : (session ? 'Complete attendance for ' + shareDate(session.date) + ' before sharing' : 'No completed gathering to share')
+    aria: complete
+      ? (status === 'copied' ? 'Copied weekly recap for ' : 'Copy weekly recap for ') + shareDate(session.date)
+      : (session ? 'Copy weekly recap unavailable until attendance for ' + shareDate(session.date) + ' is complete' : 'Copy weekly recap unavailable')
   };
 }
 
@@ -1942,7 +1963,7 @@ const SELECTORS = {
       viewKey: ctx.view, roleKey: 'public', seasonKey: ctx.season.id,
       seasonName: ctx.season.name, viewingClosed: !!ctx.season.closed, seasonCount: ctx.C.count,
       seasonIcon: ctx.season.closed ? 'i-lock' : 'i-cal',
-      seasonAria: 'Year: ' + ctx.season.name + ', ' + plural(ctx.C.count, 'gathering', 'gatherings') + (ctx.season.closed ? ', archived' : ''),
+      seasonAria: ctx.season.name + ', ' + plural(ctx.C.count, 'gathering', 'gatherings') + (ctx.season.closed ? ', archived' : '') + ', switch year',
       menuOpen: S.menu !== null, seasonMenuOpen: S.menu === 'season', optionsMenuOpen: S.menu === 'options',
       closeMenu: bind('closeMenu'),
       toggleSeasonMenu: bind('toggleMenu', { menu: 'season' }),
@@ -1983,7 +2004,7 @@ const SELECTORS = {
         id: m.id, name: m.name, pctText: m.pctText, strikes: m.strikes, owed: m.owed, pints: m.pints, strikeLabel: m.strikeLabel,
         rank: C.count ? rank : '', cls: m.strikes === STRIKE_LIMIT - 1 ? 'hot' : '',
         shift: liquidShift(m.strikes), liqCls: liquidClass(m.strikes),
-        aria: (C.count ? 'Rank ' + rank + ', ' : '') + m.name + ', ' + m.pctText + ' attendance, ' + m.strikeLabel + owedText + paidText,
+        aria: m.name + ', ' + m.pctText + ' attendance' + (C.count ? ', rank ' + rank : '') + ', ' + m.strikeLabel + owedText + paidText,
         open: bind('openMember', { id: m.id })
       };
     });
@@ -2137,7 +2158,7 @@ const SELECTORS = {
       history.push(sessionRow(ctx, bind, r));
     });
     const histFilters = [{ key: 'all', label: 'All', aria: 'All gatherings', on: hf === 'all', hasAvatar: false, initial: '', cls: hf === 'all' ? 'on' : '', pick: bind('filterHistory', { id: 'all' }) }]
-      .concat(DISPLAY_MEMBERS.map((m) => ({ key: m.id, label: m.name, aria: 'Gatherings missed by ' + m.name, on: hf === m.id, hasAvatar: true, initial: m.name[0], cls: hf === m.id ? 'on' : '', pick: bind('filterHistory', { id: m.id }) })));
+      .concat(DISPLAY_MEMBERS.map((m) => ({ key: m.id, label: m.name, aria: m.name + ', gatherings missed', on: hf === m.id, hasAvatar: true, initial: m.name[0], cls: hf === m.id ? 'on' : '', pick: bind('filterHistory', { id: m.id }) })));
     const archiveMembers = [...(ctx.S.discordMembers || [])].sort((a, b) => a.name.localeCompare(b.name));
     const archiveRows = [];
     const entries = [
@@ -2364,6 +2385,7 @@ class Component extends DCLogic {
   }
 
   openPinModal(pending, error = '') {
+    this._lastFocus = typeof document !== 'undefined' ? document.activeElement : null;
     this.setState({
       menu: null,
       confirmNew: false,
@@ -2376,7 +2398,12 @@ class Component extends DCLogic {
   }
 
   closePinModal() {
+    const prev = this._lastFocus;
+    this._lastFocus = null;
     this.setState({ pinModal: { open: false, value: '', error: '', busy: false, pending: null } });
+    setTimeout(() => {
+      if (prev && prev.isConnected && typeof prev.focus === 'function') prev.focus();
+    }, 0);
   }
 
   async submitPin() {
@@ -2469,12 +2496,35 @@ class Component extends DCLogic {
     this._toastTimer = setTimeout(() => this.setState({ toast: null }), 3600);
   }
 
-  /* Agent API + Escape-to-close. Nothing here mutates state except through dispatch(). */
+  /* Agent API + Escape-to-close + PIN modal focus trap. Nothing here mutates state except through dispatch(). */
   componentDidMount() {
     this._onKey = (e) => {
-      if (e.key !== 'Escape') return;
-      if (this.state.pinModal && this.state.pinModal.open) this.closePinModal();
-      else if (this.state.menu) this.dispatch('closeMenu');
+      if (this.state.pinModal && this.state.pinModal.open) {
+        if (e.key === 'Escape') {
+          this.closePinModal();
+          return;
+        }
+        if (e.key === 'Tab') {
+          const card = typeof document !== 'undefined' ? document.querySelector('.modal-card') : null;
+          if (!card) return;
+          const focusables = Array.from(card.querySelectorAll('input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+          if (!focusables.length) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          const active = document.activeElement;
+          if (e.shiftKey) {
+            if (active === first || !card.contains(active)) {
+              e.preventDefault();
+              last.focus();
+            }
+          } else if (active === last || !card.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
+      if (e.key === 'Escape' && this.state.menu) this.dispatch('closeMenu');
     };
     document.addEventListener('keydown', this._onKey);
     const snap = () => snapshotOf(buildContext(this.state));
@@ -2559,6 +2609,8 @@ class Component extends DCLogic {
     let url = '';
     let method = 'POST';
     let body = null;
+    const activeSeason = currentSeason(S);
+    const expectedSeasonId = activeSeason && typeof activeSeason.id === 'number' ? activeSeason.id : undefined;
     if (name === 'saveGathering') {
       const f = S.form;
       const activity = normalizeActivity(f.activity);
@@ -2570,19 +2622,22 @@ class Component extends DCLogic {
         game: activity.toLowerCase() === 'mixed activities' ? '' : selectedGame(f, S.seasons),
         location: selectedLocation(f, S.seasons),
         notes: f.notes,
-        attendance: f.att
+        attendance: f.att,
+        expectedSeasonId: expectedSeasonId,
+        expectedSnapshot: f.editId != null ? f.editSnapshot : undefined
       };
     } else if (name === 'deleteGathering') {
-      url = '/api/gatherings/' + encodeURIComponent(S.form.editId);
+      url = '/api/gatherings/' + encodeURIComponent(S.form.editId) + (expectedSeasonId != null ? '?expectedSeasonId=' + encodeURIComponent(expectedSeasonId) : '');
       method = 'DELETE';
     } else if (name === 'settleBeer') {
       url = '/api/payments';
-      body = { memberId: payload.id, paidOn: isoToday() };
+      body = { memberId: payload.id, paidOn: isoToday(), expectedSeasonId: expectedSeasonId };
     } else if (name === 'undoBeer') {
       url = '/api/payments/reverse';
-      body = { memberId: payload.id };
+      body = { memberId: payload.id, expectedSeasonId: expectedSeasonId };
     } else if (name === 'startSeason') {
       url = '/api/seasons';
+      body = expectedSeasonId != null ? { expectedSeasonId: expectedSeasonId } : null;
     } else {
       return;
     }
@@ -2596,7 +2651,23 @@ class Component extends DCLogic {
         body: body ? JSON.stringify(body) : undefined
       });
       const result = await this.readApiJson(response, 'The change could not be saved.');
-      await this.loadServerState();
+      const reloaded = await this.loadServerState();
+      if (!reloaded) {
+        const fallbackPatch = { dataRefreshing: true, syncError: true, confirmDel: false };
+        if (name === 'saveGathering' || name === 'deleteGathering') {
+          fallbackPatch.view = 'history';
+          fallbackPatch.form = blankForm(this.state.today);
+        }
+        if (name === 'startSeason') {
+          fallbackPatch.view = 'board';
+          fallbackPatch.viewId = null;
+          fallbackPatch.menu = null;
+          fallbackPatch.confirmNew = false;
+        }
+        this.setState(fallbackPatch);
+        this.showToast('Saved, but could not refresh live attendance. Tap Refresh before sharing or editing.', false);
+        return;
+      }
       let toastText = result.message || 'Saved.';
       let toastPint = false;
       if (name === 'saveGathering') {

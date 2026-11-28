@@ -389,3 +389,42 @@ test('Wardogs normalizes to one word and locked editing opens the PIN modal then
   assert.equal(component.state.view, 'record');
   clearTimeout(component._toastTimer);
 });
+
+test('failed post-save reload locks stale edits/recaps and accessible button names match visible labels', async () => {
+  let copied = '';
+  const context = makeContext({
+    fetch: async (url) => url === '/api/state'
+      ? { ok: false, status: 503, json: async () => ({ error: 'offline' }) }
+      : { ok: true, json: async () => ({ ok: true, id: 5, message: 'Gathering saved.' }) },
+    navigator: { clipboard: { writeText: async (text) => { copied = text; } } }
+  });
+  const component = new context.ComponentForTest({});
+  component.state = {
+    ...context.initialState(false),
+    seasons: [{ id: 1, name: '2026', closed: false, imported: false, sessions: [session(4)], paid: { s: [], a: [], j: [], n: [], i: [] } }],
+    form: { editId: null, date: '2026-10-25', activity: 'Poker', gameChoice: 'Other', gameOther: "Texas Hold'em", locationChoice: 'Studio', locationOther: '', notes: '', att: { a: true, i: true, j: true, n: true, s: true } }
+  };
+  await component.persistAction('saveGathering', {});
+  assert.equal(component.state.dataRefreshing, true);
+  assert.equal(component.state.syncError, true);
+  await component.copyWeeklyRecap();
+  assert.equal(copied, '');
+  clearTimeout(component._toastTimer);
+
+  // Label-in-name check on board seats, season switcher, history filters, and copied recap button
+  const state = {
+    ...context.initialState(false),
+    today: '2026-10-24',
+    share: { status: 'copied', text: '', error: '', id: 1 },
+    seasons: [{ id: 1, name: '2026', closed: false, imported: false, sessions: [session(4)], paid: { s: [], a: [], j: [], n: [], i: [] } }]
+  };
+  const ctx = context.buildContext(state);
+  const bind = () => () => {};
+  const shell = context.SelectorsForTest.shell(ctx, bind);
+  const board = context.SelectorsForTest.board(ctx, bind);
+  const history = context.SelectorsForTest.history(ctx, bind);
+  assert.ok(shell.seasonAria.startsWith('2026'));
+  assert.ok(board.shareAria.startsWith('Copied'));
+  assert.ok(board.seats[0].aria.startsWith(board.seats[0].name));
+  assert.ok(history.histFilters[1].aria.startsWith(history.histFilters[1].label));
+});

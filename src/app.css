@@ -199,7 +199,7 @@ button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
 
 /* ---------- shell: rail on desktop, top bar + bottom nav on phone ---------- */
 .shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
-.side{position:sticky;top:0;height:100vh;align-self:start;display:flex;flex-direction:column;gap:22px;padding:22px 14px;background:var(--s1);border-right:1px solid var(--line)}
+.side{position:sticky;top:0;z-index:30;height:100vh;align-self:start;display:flex;flex-direction:column;gap:22px;padding:22px 14px;background:var(--s1);border-right:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;padding:0 8px;font:700 26px/.95 var(--f-disp);text-transform:uppercase;letter-spacing:.05em}
 .brand b{color:var(--am);font-weight:700}
 .brand svg{width:30px;height:30px;flex:none;color:var(--am)}
@@ -503,7 +503,7 @@ button.mx-label:hover{color:var(--am-lt)}
   :root{--gh:84px}
   .shell{display:block}
   .side{position:static;height:auto;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-right:0;border-bottom:1px solid var(--line)}
-  .brand{font-size:22px;padding:0}
+  .brand{font-size:22px;padding:0;min-width:0}
   .brand svg{width:26px;height:26px}
   .tools{margin-top:0}
   .tools .seasonbtn{padding:0 12px;flex:none;max-width:52vw}
@@ -558,6 +558,24 @@ button.mx-label:hover{color:var(--am-lt)}
   .discord-person{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 10px}
   .discord-person .nm{grid-column:1/-1}
   .discord-row .archive-count{flex:1 1 100%}
+}
+@media (max-width:400px){
+  :root{--gh:72px}
+  .side{padding:8px 10px;gap:6px}
+  .brand{font-size:17px;gap:6px}
+  .brand svg{width:22px;height:22px}
+  .tools{gap:6px;flex:none}
+  .tools .seasonbtn{padding:0 10px;min-height:40px;font-size:14px}
+  .tools .btn.ico{width:40px;min-height:40px}
+  .content{padding:14px 10px calc(120px + env(safe-area-inset-bottom,0px))}
+  .bench{gap:2px}
+  .seat-name{font-size:12px;letter-spacing:0}
+  .seat-pct{font-size:20px}
+  .mx-label{flex:0 0 106px;padding-left:10px;font-size:15px}
+  .row-head{gap:8px;padding:10px}
+  .rcs{gap:4px}
+  .rc{width:26px;height:26px;font-size:14px}
+  .lane .seg{flex:0 0 132px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
