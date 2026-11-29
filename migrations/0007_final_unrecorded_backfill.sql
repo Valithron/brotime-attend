@@ -31,3 +31,11 @@ WHERE id = 27;
 UPDATE discord_record_metadata
 SET event_title = 'Hell Let Loose at the Studio', date_confidence = 'explicit'
 WHERE gathering_id = 27;
+
+-- #12: Mon 2024-12-09 -> Movie Night (Blade Runner 2049) at Sterling's House
+UPDATE gatherings
+SET activity = 'Movie Night', game = 'Blade Runner 2049', location = 'Sterling''s House'
+WHERE id = 12;
+UPDATE discord_record_metadata
+SET event_title = 'Blade Runner 2049 at Sterling''s House', date_confidence = 'explicit'
+WHERE gathering_id = 12;
