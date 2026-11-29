@@ -233,6 +233,54 @@ class Component extends DCLogic {
       if (e.key === 'Escape' && this.state.menu) this.dispatch('closeMenu');
     };
     document.addEventListener('keydown', this._onKey);
+
+    /* Click-and-drag horizontal scrolling on wide matrices (.mx-scroll, .contrib-scroll) */
+    let dragEl = null;
+    let dragStartX = 0;
+    let dragStartLeft = 0;
+    let didDrag = false;
+    let swallowClick = false;
+    this._onDragDown = (e) => {
+      if (e.button !== 0) return;
+      const scroller = e.target && typeof e.target.closest === 'function' ? e.target.closest('.mx-scroll, .contrib-scroll') : null;
+      if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return;
+      dragEl = scroller;
+      dragStartX = e.clientX;
+      dragStartLeft = scroller.scrollLeft;
+      didDrag = false;
+    };
+    this._onDragMove = (e) => {
+      if (!dragEl) return;
+      const dx = e.clientX - dragStartX;
+      if (!didDrag && Math.abs(dx) > 6) {
+        didDrag = true;
+        dragEl.classList.add('dragging');
+      }
+      if (didDrag) {
+        dragEl.scrollLeft = dragStartLeft - dx;
+      }
+    };
+    this._onDragUp = () => {
+      if (!dragEl) return;
+      if (didDrag) {
+        dragEl.classList.remove('dragging');
+        swallowClick = true;
+        setTimeout(() => { swallowClick = false; }, 0);
+      }
+      dragEl = null;
+      didDrag = false;
+    };
+    this._onDragClick = (e) => {
+      if (swallowClick) {
+        swallowClick = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener('mousedown', this._onDragDown);
+    window.addEventListener('mousemove', this._onDragMove);
+    window.addEventListener('mouseup', this._onDragUp);
+    document.addEventListener('click', this._onDragClick, true);
     const snap = () => snapshotOf(buildContext(this.state));
     this._api = {
       actions: Object.keys(ACTIONS).concat(['copyWeeklyRecap', 'selectShareFallback', 'openPinModal', 'closePinModal', 'submitPin', 'lockEditing']),
@@ -406,6 +454,10 @@ class Component extends DCLogic {
 
   componentWillUnmount() {
     if (this._onKey) document.removeEventListener('keydown', this._onKey);
+    if (this._onDragDown) document.removeEventListener('mousedown', this._onDragDown);
+    if (this._onDragMove) window.removeEventListener('mousemove', this._onDragMove);
+    if (this._onDragUp) window.removeEventListener('mouseup', this._onDragUp);
+    if (this._onDragClick) document.removeEventListener('click', this._onDragClick, true);
     if (this._toastTimer) clearTimeout(this._toastTimer);
     if (this._shareTimer) clearTimeout(this._shareTimer);
     if (this._archiveTimer) clearTimeout(this._archiveTimer);

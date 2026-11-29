@@ -335,14 +335,20 @@ button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
 .seat .pints{min-height:26px}
 
 /* ---------- board: season grid ---------- */
-.mx-scroll{overflow-x:auto;direction:rtl;padding:14px 16px 10px 0;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.mx-scroll{overflow-x:auto;direction:rtl;padding:14px 16px 10px 0;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent;cursor:grab}
+.mx-scroll.dragging,.contrib-scroll.dragging{cursor:grabbing;user-select:none}
+.mx-scroll.dragging *,.contrib-scroll.dragging *{cursor:grabbing!important}
+.mx-scroll::-webkit-scrollbar,.contrib-scroll::-webkit-scrollbar{height:8px}
+.mx-scroll::-webkit-scrollbar-track,.contrib-scroll::-webkit-scrollbar-track{background:transparent}
+.mx-scroll::-webkit-scrollbar-thumb,.contrib-scroll::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:99px}
+.mx-scroll::-webkit-scrollbar-thumb:hover,.contrib-scroll::-webkit-scrollbar-thumb:hover{background:var(--mu)}
 .mx{direction:ltr;display:flex;flex-direction:column;gap:4px;width:max-content;min-width:100%}
 .mx-row{display:flex;gap:4px;align-items:center}
 .mx-label{position:sticky;left:0;z-index:2;flex:0 0 142px;display:flex;align-items:center;gap:8px;min-height:32px;padding-left:16px;background:var(--s1);font:700 18px var(--f-disp);text-transform:uppercase;letter-spacing:.05em;padding-right:6px}
 button.mx-label:hover{color:var(--am-lt)}
 .mx-label .avatar{width:26px;height:26px;font-size:15px}
 .mx-col{flex:0 0 32px;height:36px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font:700 15px var(--f-disp);color:var(--mu);line-height:1}
-.mx-col .mo{font-size:12px;text-transform:uppercase;letter-spacing:.06em;min-height:13px;color:var(--faint)}
+.mx-col .mo{font-size:11px;text-transform:uppercase;letter-spacing:.04em;min-height:13px;color:var(--faint);white-space:nowrap}
 .mx-col:hover{color:var(--tx)}
 .mx-cell{flex:0 0 32px;height:32px;border-radius:9px;display:grid;place-items:center}
 .mx-cell:hover{outline:2px solid var(--am)}
@@ -2965,18 +2971,23 @@ const SELECTORS = {
         open: bind('openMember', { id: m.id })
       };
     });
-    const visible = C.rows.slice(-24);
+    const visible = C.rows;
+    const spanYears = new Set(visible.map((r) => r.s.date.slice(0, 4))).size > 1;
     let prevMonth = '';
+    let prevYear = '';
     const cols = visible.map((r) => {
       const d = fmtDate(r.s.date);
-      const mo = d.mo !== prevMonth ? d.mo : '';
+      const yr = r.s.date.slice(0, 4);
+      const yrChanged = spanYears && yr !== prevYear;
+      const mo = yrChanged ? d.mo + " '" + yr.slice(2) : (d.mo !== prevMonth ? d.mo : '');
       prevMonth = d.mo;
+      prevYear = yr;
       const title = formatSessionTitle(r.s);
       return { id: r.s.id, d: d.d, mo: mo, n: r.present, fullCls: r.known > 0 && r.present === r.known ? 'full' : '', tip: d.when + ' · ' + title + ' · ' + r.present + ' of ' + r.known + ' present', go: bind('openGathering', { id: r.s.id }) };
     });
     const rows = ctx.mem.map((m) => ({
       id: m.id, name: m.name, initial: m.initial, open: bind('openMember', { id: m.id }),
-      cells: m.cells.slice(-24).map((c) => ({
+      cells: m.cells.map((c) => ({
         sid: c.sid, cls: cellCls(c), isGone: !c.here && !c.beer && !c.unknown, isBeer: c.beer, isUnknown: !!c.unknown,
         tip: m.name + ' · ' + fmtDate(c.date).when + ' · ' + c.activity + ' · ' + outcomeText(c),
         go: bind('openGathering', { id: c.sid })
@@ -3513,6 +3524,54 @@ class Component extends DCLogic {
       if (e.key === 'Escape' && this.state.menu) this.dispatch('closeMenu');
     };
     document.addEventListener('keydown', this._onKey);
+
+    /* Click-and-drag horizontal scrolling on wide matrices (.mx-scroll, .contrib-scroll) */
+    let dragEl = null;
+    let dragStartX = 0;
+    let dragStartLeft = 0;
+    let didDrag = false;
+    let swallowClick = false;
+    this._onDragDown = (e) => {
+      if (e.button !== 0) return;
+      const scroller = e.target && typeof e.target.closest === 'function' ? e.target.closest('.mx-scroll, .contrib-scroll') : null;
+      if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return;
+      dragEl = scroller;
+      dragStartX = e.clientX;
+      dragStartLeft = scroller.scrollLeft;
+      didDrag = false;
+    };
+    this._onDragMove = (e) => {
+      if (!dragEl) return;
+      const dx = e.clientX - dragStartX;
+      if (!didDrag && Math.abs(dx) > 6) {
+        didDrag = true;
+        dragEl.classList.add('dragging');
+      }
+      if (didDrag) {
+        dragEl.scrollLeft = dragStartLeft - dx;
+      }
+    };
+    this._onDragUp = () => {
+      if (!dragEl) return;
+      if (didDrag) {
+        dragEl.classList.remove('dragging');
+        swallowClick = true;
+        setTimeout(() => { swallowClick = false; }, 0);
+      }
+      dragEl = null;
+      didDrag = false;
+    };
+    this._onDragClick = (e) => {
+      if (swallowClick) {
+        swallowClick = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener('mousedown', this._onDragDown);
+    window.addEventListener('mousemove', this._onDragMove);
+    window.addEventListener('mouseup', this._onDragUp);
+    document.addEventListener('click', this._onDragClick, true);
     const snap = () => snapshotOf(buildContext(this.state));
     this._api = {
       actions: Object.keys(ACTIONS).concat(['copyWeeklyRecap', 'selectShareFallback', 'openPinModal', 'closePinModal', 'submitPin', 'lockEditing']),
@@ -3686,6 +3745,10 @@ class Component extends DCLogic {
 
   componentWillUnmount() {
     if (this._onKey) document.removeEventListener('keydown', this._onKey);
+    if (this._onDragDown) document.removeEventListener('mousedown', this._onDragDown);
+    if (this._onDragMove) window.removeEventListener('mousemove', this._onDragMove);
+    if (this._onDragUp) window.removeEventListener('mouseup', this._onDragUp);
+    if (this._onDragClick) document.removeEventListener('click', this._onDragClick, true);
     if (this._toastTimer) clearTimeout(this._toastTimer);
     if (this._shareTimer) clearTimeout(this._shareTimer);
     if (this._archiveTimer) clearTimeout(this._archiveTimer);

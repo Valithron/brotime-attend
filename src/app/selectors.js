@@ -693,18 +693,23 @@ const SELECTORS = {
         open: bind('openMember', { id: m.id })
       };
     });
-    const visible = C.rows.slice(-24);
+    const visible = C.rows;
+    const spanYears = new Set(visible.map((r) => r.s.date.slice(0, 4))).size > 1;
     let prevMonth = '';
+    let prevYear = '';
     const cols = visible.map((r) => {
       const d = fmtDate(r.s.date);
-      const mo = d.mo !== prevMonth ? d.mo : '';
+      const yr = r.s.date.slice(0, 4);
+      const yrChanged = spanYears && yr !== prevYear;
+      const mo = yrChanged ? d.mo + " '" + yr.slice(2) : (d.mo !== prevMonth ? d.mo : '');
       prevMonth = d.mo;
+      prevYear = yr;
       const title = formatSessionTitle(r.s);
       return { id: r.s.id, d: d.d, mo: mo, n: r.present, fullCls: r.known > 0 && r.present === r.known ? 'full' : '', tip: d.when + ' · ' + title + ' · ' + r.present + ' of ' + r.known + ' present', go: bind('openGathering', { id: r.s.id }) };
     });
     const rows = ctx.mem.map((m) => ({
       id: m.id, name: m.name, initial: m.initial, open: bind('openMember', { id: m.id }),
-      cells: m.cells.slice(-24).map((c) => ({
+      cells: m.cells.map((c) => ({
         sid: c.sid, cls: cellCls(c), isGone: !c.here && !c.beer && !c.unknown, isBeer: c.beer, isUnknown: !!c.unknown,
         tip: m.name + ' · ' + fmtDate(c.date).when + ' · ' + c.activity + ' · ' + outcomeText(c),
         go: bind('openGathering', { id: c.sid })

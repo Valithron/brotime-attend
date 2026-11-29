@@ -322,14 +322,20 @@ button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
 .seat .pints{min-height:26px}
 
 /* ---------- board: season grid ---------- */
-.mx-scroll{overflow-x:auto;direction:rtl;padding:14px 16px 10px 0;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+.mx-scroll{overflow-x:auto;direction:rtl;padding:14px 16px 10px 0;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent;cursor:grab}
+.mx-scroll.dragging,.contrib-scroll.dragging{cursor:grabbing;user-select:none}
+.mx-scroll.dragging *,.contrib-scroll.dragging *{cursor:grabbing!important}
+.mx-scroll::-webkit-scrollbar,.contrib-scroll::-webkit-scrollbar{height:8px}
+.mx-scroll::-webkit-scrollbar-track,.contrib-scroll::-webkit-scrollbar-track{background:transparent}
+.mx-scroll::-webkit-scrollbar-thumb,.contrib-scroll::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:99px}
+.mx-scroll::-webkit-scrollbar-thumb:hover,.contrib-scroll::-webkit-scrollbar-thumb:hover{background:var(--mu)}
 .mx{direction:ltr;display:flex;flex-direction:column;gap:4px;width:max-content;min-width:100%}
 .mx-row{display:flex;gap:4px;align-items:center}
 .mx-label{position:sticky;left:0;z-index:2;flex:0 0 142px;display:flex;align-items:center;gap:8px;min-height:32px;padding-left:16px;background:var(--s1);font:700 18px var(--f-disp);text-transform:uppercase;letter-spacing:.05em;padding-right:6px}
 button.mx-label:hover{color:var(--am-lt)}
 .mx-label .avatar{width:26px;height:26px;font-size:15px}
 .mx-col{flex:0 0 32px;height:36px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font:700 15px var(--f-disp);color:var(--mu);line-height:1}
-.mx-col .mo{font-size:12px;text-transform:uppercase;letter-spacing:.06em;min-height:13px;color:var(--faint)}
+.mx-col .mo{font-size:11px;text-transform:uppercase;letter-spacing:.04em;min-height:13px;color:var(--faint);white-space:nowrap}
 .mx-col:hover{color:var(--tx)}
 .mx-cell{flex:0 0 32px;height:32px;border-radius:9px;display:grid;place-items:center}
 .mx-cell:hover{outline:2px solid var(--am)}

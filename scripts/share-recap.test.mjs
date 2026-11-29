@@ -619,3 +619,22 @@ test('openGathering switches to History, expands the card, and scrolls it into v
   assert.equal(scrolled.block, 'center');
   clearTimeout(component._scrollTimer);
 });
+
+test('board tile matrix shows all gatherings beyond 24 and labels year changes', () => {
+  const context = makeContext();
+  const state = context.initialState(false);
+  const sessions2025 = Array.from({ length: 26 }, (_, i) => {
+    const d = new Date(Date.UTC(2025, 0, 5 + i * 7)).toISOString().slice(0, 10);
+    return session(5, d, { id: i + 1 });
+  });
+  state.seasons = [
+    { id: 2, name: '2025', closed: true, imported: true, sessions: sessions2025, paid: {} },
+    { id: 1, name: '2026', closed: false, imported: false, sessions: [session(5, '2026-10-25', { id: 100 })], paid: { s: [], a: [], j: [], n: [], i: [] } }
+  ];
+  state.viewId = 'all';
+  const board = context.SelectorsForTest.board(context.buildContext(state), () => () => {});
+  assert.equal(board.matrix.cols.length, 27);
+  assert.equal(board.matrix.rows[0].cells.length, 27);
+  assert.equal(board.matrix.cols[0].mo, "Jan '25");
+  assert.equal(board.matrix.cols[26].mo, "Oct '26");
+});
