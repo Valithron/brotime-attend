@@ -927,36 +927,84 @@
                   </div>
                 </div>
               </sc-if>
-              <sc-if value="{{mv.hasActs}}" hint-placeholder-val="{{ true }}">
-                <div class="panel bars">
+              <sc-if value="{{mv.catPie.hasPie}}" hint-placeholder-val="{{ true }}">
+                <div class="panel pie-panel">
                   <h3 class="panel-hd">By Category</h3>
-                  <sc-for list="{{mv.acts}}" as="a" hint-placeholder-count="4">
-                    <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
-                  </sc-for>
+                  <div class="pie-wrap">
+                    <sc-if value="{{mv.catPie.hasSlices}}" hint-placeholder-val="{{ true }}">
+                      <div class="pie-stage" role="img" aria-label="Attended nights by category">
+                        <sc-for list="{{mv.catPie.slices}}" as="s" hint-placeholder-count="6">
+                          <svg class="pie-svg" sc-camel-view-box="0 0 120 120" aria-hidden="true">
+                            <path class="pie-slice" d="{{s.d}}" fill="{{s.color}}"><title>{{s.tip}}</title></path>
+                          </svg>
+                        </sc-for>
+                      </div>
+                    </sc-if>
+                    <div class="pie-list">
+                      <sc-for list="{{mv.catPie.rows}}" as="r" hint-placeholder-count="6">
+                        <div class="pie-row {{r.cls}}" aria-label="{{r.aria}}">
+                          <span class="pie-dot" style="background: {{r.color}}" aria-hidden="true"></span>
+                          <span class="pie-nm">{{r.name}}</span>
+                          <span class="pie-frac num">{{r.frac}}</span>
+                          <span class="pie-pct num">{{r.pct}}</span>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
                 </div>
               </sc-if>
-              <sc-if value="{{mv.hasGames}}" hint-placeholder-val="{{ false }}">
-                <div class="panel bars">
+              <sc-if value="{{mv.hasGameUnits}}" hint-placeholder-val="{{ false }}">
+                <div class="panel unit-panel">
                   <h3 class="panel-hd">By Game / Course</h3>
-                  <sc-for list="{{mv.games}}" as="a" hint-placeholder-count="4">
-                    <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
-                  </sc-for>
+                  <div class="unit-rows">
+                    <sc-for list="{{mv.gameUnits}}" as="g" hint-placeholder-count="6">
+                      <div class="unit-row {{g.cls}}" aria-label="{{g.aria}}">
+                        <span class="unit-lbl">{{g.name}}</span>
+                        <div class="unit-tiles">
+                          <sc-for list="{{g.tiles}}" as="t" hint-placeholder-count="4">
+                            <button class="u-sq {{t.cls}}" title="{{t.tip}}" aria-label="{{t.tip}}" sc-camel-on-click="{{t.go}}" data-action="open-gathering" data-gathering="{{t.sid}}"></button>
+                          </sc-for>
+                        </div>
+                        <span class="unit-v num">{{g.frac}}</span>
+                      </div>
+                    </sc-for>
+                  </div>
                 </div>
               </sc-if>
-              <sc-if value="{{mv.hasLocs}}" hint-placeholder-val="{{ false }}">
-                <div class="panel bars">
+              <sc-if value="{{mv.hasLocBars}}" hint-placeholder-val="{{ false }}">
+                <div class="panel mloc-panel">
                   <h3 class="panel-hd">By Location</h3>
-                  <sc-for list="{{mv.locs}}" as="a" hint-placeholder-count="4">
-                    <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
-                  </sc-for>
+                  <div class="mloc-rows">
+                    <sc-for list="{{mv.locBars}}" as="a" hint-placeholder-count="6">
+                      <div class="mloc-row {{a.cls}}" title="{{a.aria}}" aria-label="{{a.aria}}">
+                        <span class="mloc-lbl">{{a.name}}</span>
+                        <span class="mloc-lane">
+                          <span class="mloc-total" style="width: {{a.totalW}}">
+                            <span class="mloc-fill" style="width: {{a.fillW}}"></span>
+                          </span>
+                        </span>
+                        <span class="mloc-frac num">{{a.frac}}</span>
+                        <span class="mloc-pct num">{{a.pct}}</span>
+                      </div>
+                    </sc-for>
+                  </div>
                 </div>
               </sc-if>
-              <sc-if value="{{mv.hasDays}}" hint-placeholder-val="{{ false }}">
-                <div class="panel bars">
-                  <h3 class="panel-hd">By Day of Week</h3>
-                  <sc-for list="{{mv.days}}" as="a" hint-placeholder-count="2">
-                    <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
-                  </sc-for>
+              <sc-if value="{{mv.sunMon.hasSunMon}}" hint-placeholder-val="{{ false }}">
+                <div class="panel msm-panel">
+                  <div class="sunmon-head msm-head">
+                    <div class="sunmon-side sun" aria-label="{{mv.sunMon.sun.aria}}">
+                      <span class="sunmon-day">Sun</span>
+                      <span class="sunmon-pct num">{{mv.sunMon.sun.pctText}}</span>
+                      <span class="sunmon-sub num">{{mv.sunMon.sun.sub}}</span>
+                    </div>
+                    <span class="sunmon-vs" aria-hidden="true">vs</span>
+                    <div class="sunmon-side mon" aria-label="{{mv.sunMon.mon.aria}}">
+                      <span class="sunmon-day">Mon</span>
+                      <span class="sunmon-pct num">{{mv.sunMon.mon.pctText}}</span>
+                      <span class="sunmon-sub num">{{mv.sunMon.mon.sub}}</span>
+                    </div>
+                  </div>
                 </div>
               </sc-if>
             </div>

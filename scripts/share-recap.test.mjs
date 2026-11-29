@@ -465,6 +465,11 @@ test('Year switcher supports historical years with John, All Time with alumni to
   assert.ok(memberView.mv.clockMiss.startsWith('M'));
   assert.equal(memberView.mv.hasWingmen, true);
   assert.equal(memberView.mv.wingmen.length, 5);
+  assert.equal(memberView.mv.catPie.hasPie, true);
+  assert.ok(memberView.mv.catPie.slices.length >= 2);
+  assert.equal(memberView.mv.hasGameUnits, true);
+  assert.equal(memberView.mv.hasLocBars, true);
+  assert.equal(memberView.mv.sunMon.hasSunMon, true);
 });
 
 test('Unrecorded is excluded from Category stats while Skipped stays visible and both stay off Record chips', () => {

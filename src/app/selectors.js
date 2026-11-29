@@ -245,6 +245,178 @@ function sessionRow(ctx, bind, r) {
   };
 }
 
+const CAT_COLORS = {
+  'video games': '#e89b3c',
+  'board games': '#f4eee1',
+  'disc golf': '#86b88e',
+  'movie night': '#69a9d6',
+  'poker': '#e65f45',
+  'juice/wine night': '#c284b8',
+  'other': '#b8a992',
+  'billiards': '#7eb8b3'
+};
+const CAT_FALLBACK = ['#d4a373', '#9db4c0', '#c9ada7', '#a3b18a'];
+
+function catColorFor(name, idx) {
+  const key = String(name || '').trim().toLowerCase();
+  return CAT_COLORS[key] || CAT_FALLBACK[idx % CAT_FALLBACK.length];
+}
+
+function buildMemberCatPie(mm) {
+  const entries = Object.keys(mm.byActivity)
+    .filter((k) => !isUnrecorded(k) && k.toLowerCase() !== 'skipped')
+    .map((name) => {
+      const rec = mm.byActivity[name];
+      const pct = rec.t ? Math.round(rec.p * 100 / rec.t) : 0;
+      return { name, p: rec.p, t: rec.t, pct };
+    })
+    .filter((e) => e.t > 0)
+    .sort((a, b) => (b.p - a.p) || (b.t - a.t) || a.name.localeCompare(b.name));
+
+  if (!entries.length) {
+    return { hasPie: false, hasSlices: false, slices: [], rows: [] };
+  }
+  const totalAtt = entries.reduce((sum, e) => sum + e.p, 0);
+  const R = 54;
+  const cx = 60;
+  const cy = 60;
+  let angle = -Math.PI / 2;
+  const slices = [];
+  const rows = entries.map((e, idx) => {
+    const color = catColorFor(e.name, idx);
+    const share = totalAtt ? Math.round(e.p * 100 / totalAtt) : 0;
+    if (e.p > 0 && totalAtt > 0) {
+      const frac = e.p / totalAtt;
+      const sweep = frac * Math.PI * 2;
+      let d = '';
+      if (frac >= 0.999) {
+        d = 'M' + cx + ' ' + (cy - R) + 'A' + R + ' ' + R + ' 0 1 1 ' + (cx - 0.01) + ' ' + (cy - R) + 'Z';
+      } else {
+        const a1 = angle;
+        const a2 = angle + sweep;
+        const x1 = (cx + Math.cos(a1) * R).toFixed(2);
+        const y1 = (cy + Math.sin(a1) * R).toFixed(2);
+        const x2 = (cx + Math.cos(a2) * R).toFixed(2);
+        const y2 = (cy + Math.sin(a2) * R).toFixed(2);
+        const large = sweep > Math.PI ? 1 : 0;
+        d = 'M' + cx + ' ' + cy + 'L' + x1 + ' ' + y1 + 'A' + R + ' ' + R + ' 0 ' + large + ' 1 ' + x2 + ' ' + y2 + 'Z';
+      }
+      angle += sweep;
+      slices.push({
+        name: e.name,
+        d,
+        color,
+        tip: e.name + ': ' + e.p + '/' + e.t + ' (' + e.pct + '% attendance · ' + share + '% of attended nights)'
+      });
+    }
+    return {
+      name: e.name,
+      color,
+      frac: e.p + '/' + e.t,
+      pct: e.pct + '%',
+      cls: e.pct === 100 ? 'full' : (e.p === 0 ? 'zero' : ''),
+      aria: e.name + ': ' + e.p + ' of ' + e.t + ' attended (' + e.pct + '%)'
+    };
+  });
+  return { hasPie: true, hasSlices: slices.length > 0, slices, rows };
+}
+
+function buildMemberGameUnits(C, mm, bind) {
+  const map = {};
+  C.rows.forEach((r) => {
+    const raw = r.s.att && r.s.att[mm.id];
+    if (raw === null || raw === undefined) return;
+    const here = !!raw;
+    const outcome = r.outcomes.find((o) => o.id === mm.id);
+    const beer = !!(outcome && outcome.beer);
+    const acts = sessionActivities(r.s);
+    [...new Set(acts.map((a) => a.game).filter(Boolean))].forEach((g) => {
+      if (!map[g]) map[g] = { p: 0, t: 0, items: [] };
+      map[g].t++;
+      if (here) map[g].p++;
+      map[g].items.push({ s: r.s, here, beer });
+    });
+  });
+  const all = Object.keys(map).map((name) => {
+    const rec = map[name];
+    const pct = rec.t ? Math.round(rec.p * 100 / rec.t) : 0;
+    return { name, p: rec.p, t: rec.t, pct, items: rec.items };
+  });
+  const minN = mm.knownCount > 10 ? 2 : 1;
+  const filtered = all.filter((x) => x.t >= minN);
+  const chosen = (filtered.length ? filtered : all)
+    .sort((a, b) => (b.t - a.t) || (b.pct - a.pct) || a.name.localeCompare(b.name))
+    .slice(0, 12);
+
+  return chosen.map((g) => {
+    const undefeated = g.p === g.t && g.t > 0;
+    return {
+      name: g.name,
+      frac: g.p + '/' + g.t,
+      cls: undefeated ? 'full' : (g.p === 0 ? 'zero' : ''),
+      aria: g.name + ': ' + g.p + ' of ' + g.t + ' attended (' + g.pct + '%)',
+      tiles: g.items.map((item) => {
+        const cls = item.here ? (undefeated ? 'full' : 'high') : (item.beer ? 'beer' : 'miss');
+        return {
+          sid: item.s.id,
+          cls,
+          tip: fmtDate(item.s.date).when + ' · ' + g.name + ' · ' + (item.here ? 'present' : (item.beer ? 'absent, beer earned' : 'absent')),
+          go: bind('openGathering', { id: item.s.id })
+        };
+      })
+    };
+  });
+}
+
+function buildMemberLocBars(mm) {
+  const all = Object.keys(mm.byLocation).map((name) => {
+    const rec = mm.byLocation[name];
+    const pct = rec.t ? Math.round(rec.p * 100 / rec.t) : 0;
+    return { name, p: rec.p, t: rec.t, pct };
+  });
+  const minN = mm.knownCount > 10 ? 2 : 1;
+  const filtered = all.filter((x) => x.t >= minN);
+  const chosen = (filtered.length ? filtered : all)
+    .sort((a, b) => (b.t - a.t) || (b.pct - a.pct) || a.name.localeCompare(b.name))
+    .slice(0, 10);
+  const maxT = Math.max(1, ...chosen.map((x) => x.t));
+
+  return chosen.map((x) => {
+    const totalW = Math.max(8, Math.round((x.t / maxT) * 100));
+    const fillW = x.t ? Math.round((x.p / x.t) * 100) : 0;
+    return {
+      name: x.name,
+      frac: x.p + '/' + x.t,
+      pct: x.pct + '%',
+      totalW: totalW + '%',
+      fillW: fillW + '%',
+      cls: x.pct === 100 ? 'full' : (x.p === 0 ? 'zero' : ''),
+      aria: x.name + ': ' + x.p + ' of ' + x.t + ' attended (' + x.pct + '%)'
+    };
+  });
+}
+
+function buildMemberSunMon(mm) {
+  const sun = mm.byWeekday.Sunday || { p: 0, t: 0 };
+  const mon = mm.byWeekday.Monday || { p: 0, t: 0 };
+  if (!sun.t && !mon.t) return { hasSunMon: false, sun: null, mon: null };
+  const sp = sun.t ? Math.round(sun.p * 100 / sun.t) : null;
+  const mp = mon.t ? Math.round(mon.p * 100 / mon.t) : null;
+  return {
+    hasSunMon: true,
+    sun: {
+      pctText: sp == null ? '–' : sp + '%',
+      sub: sun.t ? sun.p + '/' + sun.t : '0 nights',
+      aria: 'Sunday: ' + (sp == null ? 'no gatherings' : sp + '%, ' + sun.p + ' of ' + sun.t)
+    },
+    mon: {
+      pctText: mp == null ? '–' : mp + '%',
+      sub: mon.t ? mon.p + '/' + mon.t : '0 nights',
+      aria: 'Monday: ' + (mp == null ? 'no gatherings' : mp + '%, ' + mon.p + ' of ' + mon.t)
+    }
+  };
+}
+
 function buildBreakdownBars(map, { minCount = 1, maxItems = 12, sortByWeekday = false } = {}) {
   const entries = Object.keys(map).map((k) => ({
     name: k,
@@ -1298,6 +1470,10 @@ const SELECTORS = {
     const games = buildBreakdownBars(mm.byGame, { minCount: mm.knownCount > 10 ? 2 : 1, maxItems: 10 });
     const locs = buildBreakdownBars(mm.byLocation, { maxItems: 10 });
     const days = buildBreakdownBars(mm.byWeekday, { sortByWeekday: true });
+    const catPie = buildMemberCatPie(mm);
+    const gameUnits = buildMemberGameUnits(C, mm, bind);
+    const locBars = buildMemberLocBars(mm);
+    const sunMon = buildMemberSunMon(mm);
 
     const calloutSource = Object.keys(mm.byActivity)
       .filter((k) => k.toLowerCase() !== 'skipped')
@@ -1453,6 +1629,10 @@ const SELECTORS = {
         games: games, hasGames: games.length > 0,
         locs: locs, hasLocs: locs.length > 0,
         days: days, hasDays: days.length > 0,
+        catPie: catPie,
+        gameUnits: gameUnits, hasGameUnits: gameUnits.length > 0,
+        locBars: locBars, hasLocBars: locBars.length > 0,
+        sunMon: sunMon,
         hist: [...mm.cells].reverse().map((c) => ({
           sid: c.sid, cls: cellCls(c), isGone: !c.here && !c.beer && !c.unknown, isBeer: c.beer, isUnknown: !!c.unknown, activity: c.activity, when: fmtDate(c.date).when,
           tip: c.activity + ', ' + fmtDate(c.date).when + ', ' + outcomeText(c), go: goTo(c.sid)
