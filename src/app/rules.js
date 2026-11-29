@@ -30,6 +30,10 @@ function isDiscGolf(activity) {
   return normalizeActivity(activity).toLowerCase() === 'disc golf';
 }
 
+function isUnrecorded(activity) {
+  return normalizeActivity(activity).toLowerCase() === 'unrecorded';
+}
+
 function sessionActivities(s) {
   if (s && Array.isArray(s.activities) && s.activities.length) {
     return s.activities.map((a) => {
@@ -158,7 +162,7 @@ function computeSeason(season, memberList) {
         map[key].t++;
         if (here) map[key].p++;
       };
-      cats.forEach((c) => bump(x.byActivity, c));
+      cats.filter((c) => !isUnrecorded(c)).forEach((c) => bump(x.byActivity, c));
       games.forEach((g) => bump(x.byGame, g));
       locs.forEach((l) => bump(x.byLocation, l));
       bump(x.byWeekday, wd);
@@ -239,10 +243,10 @@ function liveActivitiesFor(seasons) {
   const out = [];
   const push = (name) => {
     const clean = normalizeActivity(name);
-    if (!clean || clean.toLowerCase() === 'mixed activities' || clean.includes(' + ')) return;
-    const key = clean.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
+    const low = clean.toLowerCase();
+    if (!clean || low === 'mixed activities' || low === 'unrecorded' || low === 'skipped' || clean.includes(' + ')) return;
+    if (seen.has(low)) return;
+    seen.add(low);
     out.push(clean);
   };
   DEFAULT_ACTIVITIES.forEach(push);

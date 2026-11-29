@@ -1578,6 +1578,10 @@ function isDiscGolf(activity) {
   return normalizeActivity(activity).toLowerCase() === 'disc golf';
 }
 
+function isUnrecorded(activity) {
+  return normalizeActivity(activity).toLowerCase() === 'unrecorded';
+}
+
 function sessionActivities(s) {
   if (s && Array.isArray(s.activities) && s.activities.length) {
     return s.activities.map((a) => {
@@ -1706,7 +1710,7 @@ function computeSeason(season, memberList) {
         map[key].t++;
         if (here) map[key].p++;
       };
-      cats.forEach((c) => bump(x.byActivity, c));
+      cats.filter((c) => !isUnrecorded(c)).forEach((c) => bump(x.byActivity, c));
       games.forEach((g) => bump(x.byGame, g));
       locs.forEach((l) => bump(x.byLocation, l));
       bump(x.byWeekday, wd);
@@ -1787,10 +1791,10 @@ function liveActivitiesFor(seasons) {
   const out = [];
   const push = (name) => {
     const clean = normalizeActivity(name);
-    if (!clean || clean.toLowerCase() === 'mixed activities' || clean.includes(' + ')) return;
-    const key = clean.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
+    const low = clean.toLowerCase();
+    if (!clean || low === 'mixed activities' || low === 'unrecorded' || low === 'skipped' || clean.includes(' + ')) return;
+    if (seen.has(low)) return;
+    seen.add(low);
     out.push(clean);
   };
   DEFAULT_ACTIVITIES.forEach(push);
@@ -2438,7 +2442,7 @@ function buildGroupTrends(ctx) {
       curFullStreak = 0;
     }
     const acts = sessionActivities(r.s);
-    [...new Set(acts.map((a) => a.activity).filter(Boolean))].forEach((c) => bump(byCategory, c, r.present, r.known));
+    [...new Set(acts.map((a) => a.activity).filter((c) => c && !isUnrecorded(c)))].forEach((c) => bump(byCategory, c, r.present, r.known));
     [...new Set(acts.map((a) => a.game).filter(Boolean))].forEach((g) => bump(byGame, g, r.present, r.known));
     [...new Set(acts.map((a) => a.location).filter(Boolean))].forEach((l) => bump(byLocation, l, r.present, r.known));
     bump(byWeekday, weekdayOf(r.s.date), r.present, r.known);
@@ -2906,10 +2910,12 @@ const SELECTORS = {
     const locs = buildBreakdownBars(mm.byLocation, { maxItems: 10 });
     const days = buildBreakdownBars(mm.byWeekday, { sortByWeekday: true });
 
-    const calloutSource = Object.keys(mm.byActivity).map((k) => ({
-      name: k, p: mm.byActivity[k].p, t: mm.byActivity[k].t,
-      v: mm.byActivity[k].t ? Math.round(mm.byActivity[k].p * 100 / mm.byActivity[k].t) : 0
-    })).filter((x) => x.t >= (mm.knownCount > 8 ? 2 : 1));
+    const calloutSource = Object.keys(mm.byActivity)
+      .filter((k) => k.toLowerCase() !== 'skipped')
+      .map((k) => ({
+        name: k, p: mm.byActivity[k].p, t: mm.byActivity[k].t,
+        v: mm.byActivity[k].t ? Math.round(mm.byActivity[k].p * 100 / mm.byActivity[k].t) : 0
+      })).filter((x) => x.t >= (mm.knownCount > 8 ? 2 : 1));
     let calloutText = '';
     if (calloutSource.length >= 2) {
       const sorted = [...calloutSource].sort((a, b) => b.v - a.v || b.t - a.t);

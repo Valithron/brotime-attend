@@ -300,7 +300,7 @@ function buildGroupTrends(ctx) {
       curFullStreak = 0;
     }
     const acts = sessionActivities(r.s);
-    [...new Set(acts.map((a) => a.activity).filter(Boolean))].forEach((c) => bump(byCategory, c, r.present, r.known));
+    [...new Set(acts.map((a) => a.activity).filter((c) => c && !isUnrecorded(c)))].forEach((c) => bump(byCategory, c, r.present, r.known));
     [...new Set(acts.map((a) => a.game).filter(Boolean))].forEach((g) => bump(byGame, g, r.present, r.known));
     [...new Set(acts.map((a) => a.location).filter(Boolean))].forEach((l) => bump(byLocation, l, r.present, r.known));
     bump(byWeekday, weekdayOf(r.s.date), r.present, r.known);
@@ -768,10 +768,12 @@ const SELECTORS = {
     const locs = buildBreakdownBars(mm.byLocation, { maxItems: 10 });
     const days = buildBreakdownBars(mm.byWeekday, { sortByWeekday: true });
 
-    const calloutSource = Object.keys(mm.byActivity).map((k) => ({
-      name: k, p: mm.byActivity[k].p, t: mm.byActivity[k].t,
-      v: mm.byActivity[k].t ? Math.round(mm.byActivity[k].p * 100 / mm.byActivity[k].t) : 0
-    })).filter((x) => x.t >= (mm.knownCount > 8 ? 2 : 1));
+    const calloutSource = Object.keys(mm.byActivity)
+      .filter((k) => k.toLowerCase() !== 'skipped')
+      .map((k) => ({
+        name: k, p: mm.byActivity[k].p, t: mm.byActivity[k].t,
+        v: mm.byActivity[k].t ? Math.round(mm.byActivity[k].p * 100 / mm.byActivity[k].t) : 0
+      })).filter((x) => x.t >= (mm.knownCount > 8 ? 2 : 1));
     let calloutText = '';
     if (calloutSource.length >= 2) {
       const sorted = [...calloutSource].sort((a, b) => b.v - a.v || b.t - a.t);

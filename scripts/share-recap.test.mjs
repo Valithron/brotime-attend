@@ -383,6 +383,49 @@ test('Year switcher supports historical years with John, All Time with alumni to
   assert.ok(memberView.mv.hasDays);
 });
 
+test('Unrecorded is excluded from Category stats while Skipped stays visible and both stay off Record chips', () => {
+  const context = makeContext();
+  const state = context.initialState(false);
+  state.seasons = [
+    {
+      id: 1, name: '2026', closed: false, imported: false,
+      sessions: [
+        session(5, '2026-10-25', { id: 1, activity: 'Video Games', game: 'Wardogs', location: 'Studio' })
+      ],
+      paid: { s: [], a: [], j: [], n: [], i: [] }
+    },
+    {
+      id: 3, name: '2025', closed: true, imported: true,
+      sessions: [
+        session(5, '2025-01-06', { id: 16, activity: 'Unrecorded', game: '', location: '' }),
+        session(0, '2025-10-12', { id: 54, activity: 'Skipped', game: '', location: '' }),
+        session(4, '2025-11-10', { id: 58, activity: 'Board Games', game: 'Star Realms', location: 'Studio' })
+      ],
+      paid: {}
+    }
+  ];
+
+  // Record chips exclude Unrecorded and Skipped
+  const recView = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
+  assert.ok(!recView.actChips.some(c => c.name === 'Unrecorded'));
+  assert.ok(!recView.actChips.some(c => c.name === 'Skipped'));
+
+  // All Time Trends & Member category stats exclude Unrecorded but keep Skipped visible
+  state.viewId = 'all';
+  state.boardMode = 'trends';
+  const ctx = context.buildContext(state);
+  const board = context.SelectorsForTest.board(ctx, () => () => {});
+  assert.equal(board.trends.kpis[0].val, '4');
+  assert.ok(!board.trends.categories.some(c => c.name === 'Unrecorded'));
+  assert.ok(board.trends.categories.some(c => c.name === 'Skipped'));
+
+  state.memberId = 's';
+  const memView = context.SelectorsForTest.member(ctx, () => () => {});
+  assert.ok(!memView.mv.acts.some(a => a.name === 'Unrecorded'));
+  assert.ok(memView.mv.acts.some(a => a.name === 'Skipped'));
+  assert.doesNotMatch(memView.mv.calloutText, /Skipped/);
+});
+
 test('selectedGame handles Other write-in, strikesBefore orders same-day edits, and beer-earned toast fires on save', async () => {
   const context = makeContext();
   assert.equal(context.selectedGame({ gameChoice: 'Other', gameOther: 'Helldivers' }), 'Helldivers');
