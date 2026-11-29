@@ -137,6 +137,7 @@ test("gathering validation requires a game for Video Games and a location for ev
   assert.equal(validDate("2026-02-30"), false);
   assert.deepEqual(validateGathering(form, memberIds), {
     date: "2026-10-23", activity: "Video Games", game: "Wardogs", location: "Studio",
+    activities: [{ activity: "Video Games", game: "Wardogs", location: "Studio" }],
     notes: "weekly game", attendance
   });
   assert.throws(() => validateGathering({ ...form, date: "2026-02-30" }, memberIds), (error) => error instanceof ApiError && error.status === 400);
@@ -503,4 +504,51 @@ test("edit cookies enforce expiration on the server and reject stale-year or con
     env: env(conflictDb)
   });
   assert.equal(okEditRes.status, 200);
+});
+
+test("multi-activity gatherings and disc golf course-only entries validate and persist cleanly", async () => {
+  const memberIds = ["s", "a", "j", "n", "i"];
+  const discOnly = validateGathering({
+    date: "2026-07-27",
+    activity: "Disc Golf",
+    game: "Aviary",
+    location: "",
+    attendance
+  }, memberIds);
+  assert.equal(discOnly.game, "Aviary");
+  assert.equal(discOnly.location, "Aviary");
+  assert.deepEqual(discOnly.activities, [{ activity: "Disc Golf", game: "Aviary", location: "Aviary" }]);
+
+  const multi = validateGathering({
+    date: "2026-08-10",
+    activities: [
+      { activity: "Disc Golf", game: "Cottonwood", location: "" },
+      { activity: "Video Games", game: "Battlefield 6", location: "Studio" }
+    ],
+    attendance
+  }, memberIds);
+  assert.equal(multi.activity, "Disc Golf + Video Games");
+  assert.equal(multi.activities.length, 2);
+  assert.equal(multi.activities[0].location, "Cottonwood");
+  assert.equal(multi.activities[1].game, "Battlefield 6");
+
+  const db = new FakeDatabase();
+  const res = await onRequest({
+    request: new Request("https://brotime-attend.pages.dev/api/gatherings", {
+      method: "POST",
+      headers: { ...sameOriginHeaders, "content-type": "application/json" },
+      body: JSON.stringify({
+        date: "2026-08-10",
+        activities: [
+          { activity: "Disc Golf", game: "Cottonwood", location: "" },
+          { activity: "Board Games", game: "Zombicide", location: "Nathan's House" }
+        ],
+        attendance
+      })
+    }),
+    env: env(db)
+  });
+  assert.equal(res.status, 200);
+  // 1 gathering insert + 5 attendance inserts + 2 gathering_activities inserts
+  assert.equal(db.batches[0].length, 8);
 });

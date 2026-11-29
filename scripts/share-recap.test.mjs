@@ -247,68 +247,140 @@ test('saved attendance renders immediately, then fresh server results replace it
   clearTimeout(component._toastTimer);
 });
 
-test('live-only dropdowns grow organically from saved write-ins without archive bleed-in or hardcoded game presets', () => {
+test('dropdowns grow from cleaned history, separate disc golf courses from locations, and support multi-activity nights', () => {
   const context = makeContext();
   const state = context.initialState(false);
   state.seasons = [
     {
       id: 1, name: '2026', closed: false, imported: false,
       sessions: [
-        session(5, '2026-09-01', { id: 1, activity: 'Board Games', game: 'Pummel Party', location: "Adam's House" }),
-        session(5, '2026-09-08', { id: 2, activity: 'Video Games', game: 'Wardogs', location: 'Aviary' })
+        session(5, '2026-10-25', { id: 1, activity: 'Board Games', game: 'Pummel Party', location: "Adam's House" }),
+        session(5, '2026-11-01', { id: 2, activity: 'Video Games', game: 'Wardogs', location: 'Studio' })
       ],
       paid: { s: [], a: [], j: [], n: [], i: [] }
     },
     {
       id: 2, name: '2025', closed: true, imported: true,
       sessions: [
-        session(5, '2025-07-06', { id: 99, activity: 'Billiards', game: '8-Ball', location: 'Old Bar' })
+        session(5, '2025-07-27', { id: 43, activity: 'Disc Golf', game: 'Aviary', location: 'Aviary' }),
+        session(5, '2025-08-10', {
+          id: 45, activity: 'Disc Golf + Video Games', game: 'Cottonwood', location: 'Cottonwood',
+          activities: [
+            { activity: 'Disc Golf', game: 'Cottonwood', location: 'Cottonwood' },
+            { activity: 'Video Games', game: 'Battlefield 6', location: '' }
+          ]
+        }),
+        session(5, '2025-12-29', { id: 15, activity: 'Other', game: 'Krampus', location: "Oliver Parents' House" })
       ],
-      paid: { s: [], a: [], j: [], n: [], i: [] }
+      paid: {}
     }
   ];
-  state.discordEvents = [
-    { id: 100, date: '2025-07-06', activity: 'Video Games', game: 'Escape from Tarkov', location: 'Discord' }
-  ];
 
-  // Board Games shows only live Board Games details + live locations (including custom Aviary, excluding archive Old Bar)
-  state.form.activity = 'Board Games';
+  // Disc Golf hides regular Location dropdown and shows courses only
+  state.form.activity = 'Disc Golf';
   let view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
-  assert.equal(view.showActivityDetail, true);
-  assert.equal(view.detailLabel, 'Board game');
-  assert.deepEqual(Array.from(view.detailOptions, item => item.name), ['Pummel Party']);
-  assert.ok(Array.from(view.locationOptions, item => item.name).includes('Aviary'));
-  assert.ok(!Array.from(view.locationOptions, item => item.name).includes('Old Bar'));
-  assert.ok(!Array.from(view.actChips, item => item.name).includes('Billiards'));
+  assert.equal(view.showPrimaryLocation, false);
+  assert.equal(view.detailLabel, 'Course');
+  assert.deepEqual(Array.from(view.detailOptions, item => item.name), ['Aviary', 'Cottonwood']);
 
-  // Video Games shows only live Wardogs (no hardcoded CS2/Minecraft, no archive Tarkov)
+  // Regular Location dropdown includes Oliver Parents' House and excludes Disc Golf courses (Aviary/Cottonwood)
   state.form.activity = 'Video Games';
   view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
-  assert.deepEqual(Array.from(view.detailOptions, item => item.name), ['Wardogs']);
+  assert.equal(view.showPrimaryLocation, true);
+  assert.ok(Array.from(view.locationOptions, item => item.name).includes("Oliver Parents' House"));
+  assert.ok(!Array.from(view.locationOptions, item => item.name).includes('Aviary'));
+  assert.ok(!Array.from(view.locationOptions, item => item.name).includes('Cottonwood'));
+  assert.deepEqual(Array.from(view.detailOptions, item => item.name), ['Battlefield 6', 'Wardogs']);
 
-  // Picking Other reveals the write-in input and requires text before Save is enabled
+  // Disc Golf recap does not repeat course twice ("Disc Golf · Aviary", not "Aviary · Aviary")
+  const discMsg = context.shareMessage(session(5, '2026-07-27', { activity: 'Disc Golf', game: 'Aviary', location: 'Aviary' }), state.seasons[0]);
+  assert.equal(discMsg.split('\n')[1], 'Disc Golf · Aviary');
+
+  // Multi-activity recap lists both activities clearly
+  const multiMsg = context.shareMessage(state.seasons[1].sessions[1], state.seasons[0]);
+  assert.equal(multiMsg.split('\n')[1], 'Disc Golf (Cottonwood) + Video Games (Battlefield 6)');
+
+  // Picking Other on Disc Golf requires course name before Save
+  state.form.activity = 'Disc Golf';
   state.form.gameChoice = 'Other';
   state.form.gameOther = '';
-  state.form.locationChoice = 'Other';
-  state.form.locationOther = '';
   state.form.att = { a: true, i: true, j: true, n: true, s: true };
   view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
-  assert.equal(view.isDetailOther, true);
-  assert.equal(view.isLocationOther, true);
   assert.equal(view.cantSave, true);
-
-  state.form.gameOther = 'Tarkov';
-  state.form.locationOther = 'Topgolf';
+  state.form.gameOther = 'Rampart';
   view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
   assert.equal(view.cantSave, false);
+});
 
-  // Mixed Activities has no detail dropdown and does not require a detail
-  state.form.activity = 'Mixed Activities';
-  state.form.gameChoice = '';
-  state.form.gameOther = '';
-  view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
-  assert.equal(view.showActivityDetail, false);
-  assert.equal(view.cantSave, false);
+test('Year switcher supports historical years with John, All Time with alumni toggle, Trends, and expanded Member stats', () => {
+  const context = makeContext();
+  const state = context.initialState(false);
+  state.seasons = [
+    {
+      id: 1, name: '2026', closed: false, imported: false,
+      sessions: [
+        session(5, '2026-10-25', { id: 71, activity: 'Video Games', game: 'Wardogs', location: 'Studio', att: { a: true, i: true, j: true, n: true, s: true } })
+      ],
+      paid: { s: [], a: [], j: [], n: [], i: [] }
+    },
+    {
+      id: 3, name: '2025', closed: true, imported: true,
+      sessions: [
+        {
+          id: 45, date: '2025-08-10', activity: 'Disc Golf + Video Games', game: 'Cottonwood', location: 'Cottonwood',
+          activities: [
+            { activity: 'Disc Golf', game: 'Cottonwood', location: 'Cottonwood' },
+            { activity: 'Video Games', game: 'Battlefield 6', location: 'Studio' }
+          ],
+          notes: '', att: { a: true, i: true, j: true, n: false, s: true, john: false }, attendanceComplete: true
+        },
+        {
+          id: 46, date: '2025-08-11', activity: 'Board Games', game: 'Zombicide', location: "Nathan's House",
+          notes: '', att: { a: true, i: null, j: true, n: true, s: true, john: true }, attendanceComplete: false
+        }
+      ],
+      paid: {}
+    }
+  ];
+
+  // Live 2026 shows 5 active members only
+  let ctx = context.buildContext(state);
+  assert.equal(ctx.mem.length, 5);
+  const shell = context.SelectorsForTest.shell(ctx, () => () => {});
+  assert.deepEqual(Array.from(shell.seasonList, s => s.name), ['2026', '2025', 'All Time']);
+
+  // 2025 shows John by default (6 members) and skips unknown attendance in denominator for Isaiah
+  state.viewId = 3;
+  ctx = context.buildContext(state);
+  assert.equal(ctx.mem.length, 6);
+  const isaiah2025 = ctx.mem.find(m => m.id === 'i');
+  assert.equal(isaiah2025.knownCount, 1);
+  assert.equal(isaiah2025.pct, 100);
+
+  // All Time defaults to current 5, and Show alumni toggle adds John
+  state.viewId = 'all';
+  state.showAlumni = false;
+  state.boardMode = 'trends';
+  ctx = context.buildContext(state);
+  assert.equal(ctx.mem.length, 5);
+  const board = context.SelectorsForTest.board(ctx, () => () => {});
+  assert.equal(board.trends.kpis[0].val, '3');
+  assert.ok(board.trends.categories.some(c => c.name === 'Disc Golf'));
+  assert.ok(board.trends.categories.some(c => c.name === 'Video Games'));
+  assert.ok(board.trends.weekdays.some(d => d.name === 'Sunday'));
+  assert.ok(board.trends.weekdays.some(d => d.name === 'Monday'));
+
+  state.showAlumni = true;
+  ctx = context.buildContext(state);
+  assert.equal(ctx.mem.length, 6);
+
+  // Member breakdown includes Category, Game, Location, and Day of Week
+  state.memberId = 'n';
+  const memberView = context.SelectorsForTest.member(ctx, () => () => {});
+  assert.ok(memberView.mv.hasActs);
+  assert.ok(memberView.mv.hasGames);
+  assert.ok(memberView.mv.hasLocs);
+  assert.ok(memberView.mv.hasDays);
 });
 
 test('selectedGame handles Other write-in, strikesBefore orders same-day edits, and beer-earned toast fires on save', async () => {

@@ -127,6 +127,18 @@
     <!-- ============ BOARD ============ -->
     <sc-if value="{{isBoard}}" hint-placeholder-val="{{ true }}">
       <section class="page" data-view-root="board" aria-label="Board">
+        <div class="board-bar">
+          <div class="chips" role="group" aria-label="Board view">
+            <sc-for list="{{boardModes}}" as="m" hint-placeholder-count="2">
+              <button class="chip {{m.cls}}" sc-camel-on-click="{{m.pick}}" aria-pressed="{{m.on}}" data-action="board-mode" data-mode="{{m.key}}">{{m.label}}</button>
+            </sc-for>
+          </div>
+          <sc-if value="{{isAllTime}}" hint-placeholder-val="{{ false }}">
+            <button class="chip {{alumniCls}}" sc-camel-on-click="{{toggleAlumni}}" aria-pressed="{{showAlumni}}" data-action="toggle-alumni">Show alumni</button>
+          </sc-if>
+        </div>
+
+        <sc-if value="{{showBoardOverview}}" hint-placeholder-val="{{ true }}">
         <div class="bench">
           <sc-for list="{{seats}}" as="m" hint-placeholder-count="5">
             <button class="seat {{m.cls}}" style="--i: {{$index}}" sc-camel-on-click="{{m.open}}" aria-label="{{m.aria}}" data-action="open-member" data-member="{{m.id}}" data-rank="{{m.rank}}" data-strikes="{{m.strikes}}" data-owed="{{m.owed}}">
@@ -170,6 +182,7 @@
                     <button class="mx-cell {{c.cls}}" title="{{c.tip}}" aria-label="{{c.tip}}" sc-camel-on-click="{{c.go}}" data-action="open-gathering" data-gathering="{{c.sid}}">
                       <sc-if value="{{c.isGone}}" hint-placeholder-val="{{ false }}"><svg class="i" aria-hidden="true"><use href="#i-x"></use></svg></sc-if>
                       <sc-if value="{{c.isBeer}}" hint-placeholder-val="{{ false }}"><span class="pint"><svg aria-hidden="true"><use href="#i-pint"></use></svg></span></sc-if>
+                      <sc-if value="{{c.isUnknown}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true">?</span></sc-if>
                     </button>
                   </sc-for>
                 </div>
@@ -223,6 +236,62 @@
             </sc-if>
           </div>
         </sc-if>
+        </sc-if>
+
+        <sc-if value="{{showBoardTrends}}" hint-placeholder-val="{{ false }}">
+          <div class="kpi-grid">
+            <sc-for list="{{trends.kpis}}" as="k" hint-placeholder-count="4">
+              <div class="kpi">
+                <span class="kpi-lbl">{{k.label}}</span>
+                <span class="kpi-val num">{{k.val}}</span>
+                <span class="kpi-sub">{{k.sub}}</span>
+              </div>
+            </sc-for>
+          </div>
+
+          <div class="trends-grid">
+            <sc-if value="{{trends.hasCategories}}" hint-placeholder-val="{{ false }}">
+              <div class="panel bars">
+                <h3 class="panel-hd">Turnout by Category</h3>
+                <sc-for list="{{trends.categories}}" as="a" hint-placeholder-count="4">
+                  <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if value="{{trends.hasWeekdays}}" hint-placeholder-val="{{ false }}">
+              <div class="panel bars">
+                <h3 class="panel-hd">Turnout by Day of Week</h3>
+                <sc-for list="{{trends.weekdays}}" as="a" hint-placeholder-count="2">
+                  <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if value="{{trends.hasGames}}" hint-placeholder-val="{{ false }}">
+              <div class="panel bars">
+                <h3 class="panel-hd">Turnout by Game / Course</h3>
+                <sc-for list="{{trends.games}}" as="a" hint-placeholder-count="4">
+                  <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if value="{{trends.hasLocations}}" hint-placeholder-val="{{ false }}">
+              <div class="panel bars">
+                <h3 class="panel-hd">Turnout by Location</h3>
+                <sc-for list="{{trends.locations}}" as="a" hint-placeholder-count="4">
+                  <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if value="{{trends.hasMonths}}" hint-placeholder-val="{{ false }}">
+              <div class="panel bars span-2">
+                <h3 class="panel-hd">Monthly Turnout</h3>
+                <sc-for list="{{trends.months}}" as="a" hint-placeholder-count="6">
+                  <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
       </section>
     </sc-if>
 
@@ -242,13 +311,15 @@
           </sc-for>
         </div>
         <div class="event-details">
-          <label class="event-field">Location
-            <select class="detail-select" value="{{form.locationChoice}}" sc-camel-on-change="{{setLocationChoice}}" aria-label="Location" data-field="location">
-              <option value="">Choose location</option>
-              <sc-for list="{{locationOptions}}" as="opt" hint-placeholder-count="7"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
-              <option value="Other">Other…</option>
-            </select>
-          </label>
+          <sc-if value="{{showPrimaryLocation}}" hint-placeholder-val="{{ true }}">
+            <label class="event-field">Location
+              <select class="detail-select" value="{{form.locationChoice}}" sc-camel-on-change="{{setLocationChoice}}" aria-label="Location" data-field="location">
+                <option value="">Choose location</option>
+                <sc-for list="{{locationOptions}}" as="opt" hint-placeholder-count="7"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
+                <option value="Other">Other…</option>
+              </select>
+            </label>
+          </sc-if>
           <sc-if value="{{showActivityDetail}}" hint-placeholder-val="{{ false }}">
             <label class="event-field">{{detailLabel}}
               <select class="detail-select" value="{{form.gameChoice}}" sc-camel-on-change="{{setGameChoice}}" aria-label="{{detailLabel}}" data-field="game">
@@ -264,6 +335,58 @@
         </sc-if>
         <sc-if value="{{isDetailOther}}" hint-placeholder-val="{{ false }}">
           <input class="detail-custom" type="text" value="{{form.gameOther}}" placeholder="{{detailOtherPlaceholder}}" autocomplete="off" sc-camel-on-change="{{setGameOther}}" aria-label="Custom {{detailLabel}}" data-field="game-other">
+        </sc-if>
+
+        <sc-for list="{{extraRows}}" as="ex" hint-placeholder-count="0">
+          <div class="extra-act">
+            <div class="extra-act-head">
+              <span class="extra-act-title">Activity {{ex.num}}</span>
+              <button class="btn ico sm-btn" sc-camel-on-click="{{ex.remove}}" aria-label="Remove activity {{ex.num}}" data-action="remove-extra-activity">
+                <svg class="i s" aria-hidden="true"><use href="#i-x"></use></svg>
+              </button>
+            </div>
+            <div class="event-details">
+              <label class="event-field">Category
+                <select class="detail-select" value="{{ex.activity}}" sc-camel-on-change="{{ex.setActivity}}" aria-label="Activity {{ex.num}} category">
+                  <option value="">Choose category</option>
+                  <sc-for list="{{ex.categoryOptions}}" as="opt" hint-placeholder-count="6"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
+                </select>
+              </label>
+              <sc-if value="{{ex.showLocation}}" hint-placeholder-val="{{ true }}">
+                <label class="event-field">Location
+                  <select class="detail-select" value="{{ex.locationChoice}}" sc-camel-on-change="{{ex.setLocationChoice}}" aria-label="Activity {{ex.num}} location">
+                    <option value="">Choose location</option>
+                    <sc-for list="{{ex.locationOptions}}" as="opt" hint-placeholder-count="7"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
+                    <option value="Other">Other…</option>
+                  </select>
+                </label>
+              </sc-if>
+              <sc-if value="{{ex.showDetail}}" hint-placeholder-val="{{ false }}">
+                <label class="event-field">{{ex.detailLabel}}
+                  <select class="detail-select" value="{{ex.gameChoice}}" sc-camel-on-change="{{ex.setGameChoice}}" aria-label="Activity {{ex.num}} {{ex.detailLabel}}">
+                    <option value="">{{ex.detailPlaceholder}}</option>
+                    <sc-for list="{{ex.detailOptions}}" as="opt" hint-placeholder-count="1"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
+                    <option value="Other">Other…</option>
+                  </select>
+                </label>
+              </sc-if>
+            </div>
+            <sc-if value="{{ex.isLocationOther}}" hint-placeholder-val="{{ false }}">
+              <input class="detail-custom" type="text" value="{{ex.locationOther}}" placeholder="Enter location" autocomplete="off" sc-camel-on-change="{{ex.setLocationOther}}" aria-label="Activity {{ex.num}} custom location">
+            </sc-if>
+            <sc-if value="{{ex.isDetailOther}}" hint-placeholder-val="{{ false }}">
+              <input class="detail-custom" type="text" value="{{ex.gameOther}}" placeholder="{{ex.detailOtherPlaceholder}}" autocomplete="off" sc-camel-on-change="{{ex.setGameOther}}" aria-label="Activity {{ex.num}} custom {{ex.detailLabel}}">
+            </sc-if>
+          </div>
+        </sc-for>
+
+        <sc-if value="{{canAddExtra}}" hint-placeholder-val="{{ true }}">
+          <div class="extra-add-bar">
+            <button class="btn" sc-camel-on-click="{{addExtraActivity}}" data-action="add-extra-activity">
+              <svg class="i s" aria-hidden="true"><use href="#i-plus"></use></svg>
+              Add another activity
+            </button>
+          </div>
         </sc-if>
         <sc-if value="{{dup}}" hint-placeholder-val="{{ false }}">
           <div class="dup" role="alert">
@@ -332,6 +455,13 @@
     <!-- ============ LEDGER ============ -->
     <sc-if value="{{isLedger}}" hint-placeholder-val="{{ false }}">
       <section class="page" data-view-root="ledger" aria-label="Ledger">
+        <sc-if value="{{isHistoricalLedger}}" hint-placeholder-val="{{ false }}">
+          <div class="archive-intro ledger-hist">
+            <div><b>{{seasonName}}</b> is a historical view. All beer obligations prior to October 2026 were settled or forgiven.</div>
+            <button class="btn pri" sc-camel-on-click="{{goLiveSeason}}" data-action="view-live-ledger">View live ledger</button>
+          </div>
+        </sc-if>
+        <sc-if value="{{isLiveLedger}}" hint-placeholder-val="{{ true }}">
         <div class="tabrail" role="img" aria-label="{{tabRailLabel}}">
           <sc-for list="{{tabRail}}" as="p" hint-placeholder-count="3"><span class="pint {{p.cls}}"><svg aria-hidden="true"><use href="#i-pint"></use></svg></span></sc-for>
         </div>
@@ -387,6 +517,7 @@
             <span class="pint paid xl"><svg aria-hidden="true"><use href="#i-pint"></use></svg></span>
           </div>
         </sc-if>
+        </sc-if>
       </section>
     </sc-if>
 
@@ -434,9 +565,11 @@
                       <sc-for list="{{r.effects}}" as="e" hint-placeholder-count="0">
                         <div class="eff" data-member="{{e.id}}" aria-label="{{e.aria}}">
                           <span class="nm">{{e.name}}</span>
-                          <span class="pips" aria-hidden="true">
-                            <sc-for list="{{e.pips}}" as="p" hint-placeholder-count="5"><span class="pip {{p.cls}}"></span></sc-for>
-                          </span>
+                          <sc-if value="{{e.showPips}}" hint-placeholder-val="{{ true }}">
+                            <span class="pips" aria-hidden="true">
+                              <sc-for list="{{e.pips}}" as="p" hint-placeholder-count="5"><span class="pip {{p.cls}}"></span></sc-for>
+                            </span>
+                          </sc-if>
                           <sc-if value="{{e.beer}}" hint-placeholder-val="{{ false }}"><span class="pint" aria-hidden="true"><svg><use href="#i-pint"></use></svg></span></sc-if>
                         </div>
                       </sc-for>
@@ -530,10 +663,15 @@
     <!-- ============ MEMBER ============ -->
     <sc-if value="{{isMember}}" hint-placeholder-val="{{ false }}">
       <section class="page" data-view-root="member" data-member="{{mv.id}}" aria-label="{{mv.name}}">
-        <div class="chips">
-          <sc-for list="{{switcher}}" as="s" hint-placeholder-count="5">
-            <button class="chip {{s.cls}}" sc-camel-on-click="{{s.pick}}" aria-pressed="{{s.on}}" data-action="open-member" data-member="{{s.id}}"><span class="avatar">{{s.initial}}</span>{{s.name}}</button>
-          </sc-for>
+        <div class="board-bar">
+          <div class="chips">
+            <sc-for list="{{switcher}}" as="s" hint-placeholder-count="5">
+              <button class="chip {{s.cls}}" sc-camel-on-click="{{s.pick}}" aria-pressed="{{s.on}}" data-action="open-member" data-member="{{s.id}}"><span class="avatar">{{s.initial}}</span>{{s.name}}</button>
+            </sc-for>
+          </div>
+          <sc-if value="{{isAllTime}}" hint-placeholder-val="{{ false }}">
+            <button class="chip {{alumniCls}}" sc-camel-on-click="{{toggleAlumni}}" aria-pressed="{{showAlumni}}" data-action="toggle-alumni">Show alumni</button>
+          </sc-if>
         </div>
 
         <div class="hero" data-strikes="{{mv.strikes}}" data-owed="{{mv.owed}}">
@@ -565,6 +703,10 @@
           </div>
         </div>
 
+        <sc-if value="{{mv.hasCallout}}" hint-placeholder-val="{{ false }}">
+          <div class="callout">{{mv.calloutText}}</div>
+        </sc-if>
+
         <sc-if value="{{mv.hasData}}" hint-placeholder-val="{{ true }}">
           <div class="panel">
             <div class="strip" role="group" aria-label="{{mv.stripLabel}}">
@@ -572,6 +714,7 @@
                 <button class="cell {{c.cls}}" title="{{c.tip}}" aria-label="{{c.tip}}" sc-camel-on-click="{{c.go}}" data-action="open-gathering" data-gathering="{{c.sid}}">
                   <sc-if value="{{c.isGone}}" hint-placeholder-val="{{ false }}"><svg class="i" aria-hidden="true"><use href="#i-x"></use></svg></sc-if>
                   <sc-if value="{{c.isBeer}}" hint-placeholder-val="{{ false }}"><span class="pint"><svg aria-hidden="true"><use href="#i-pint"></use></svg></span></sc-if>
+                  <sc-if value="{{c.isUnknown}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true">?</span></sc-if>
                   <sc-if value="{{c.hasNum}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true">{{c.num}}</span></sc-if>
                 </button>
               </sc-for>
@@ -592,11 +735,38 @@
                   </div>
                 </div>
               </sc-if>
-              <div class="panel bars">
-                <sc-for list="{{mv.acts}}" as="a" hint-placeholder-count="4">
-                  <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="v">{{a.pct}}</span></div>
-                </sc-for>
-              </div>
+              <sc-if value="{{mv.hasActs}}" hint-placeholder-val="{{ true }}">
+                <div class="panel bars">
+                  <h3 class="panel-hd">By Category</h3>
+                  <sc-for list="{{mv.acts}}" as="a" hint-placeholder-count="4">
+                    <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{mv.hasGames}}" hint-placeholder-val="{{ false }}">
+                <div class="panel bars">
+                  <h3 class="panel-hd">By Game / Course</h3>
+                  <sc-for list="{{mv.games}}" as="a" hint-placeholder-count="4">
+                    <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{mv.hasLocs}}" hint-placeholder-val="{{ false }}">
+                <div class="panel bars">
+                  <h3 class="panel-hd">By Location</h3>
+                  <sc-for list="{{mv.locs}}" as="a" hint-placeholder-count="4">
+                    <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{mv.hasDays}}" hint-placeholder-val="{{ false }}">
+                <div class="panel bars">
+                  <h3 class="panel-hd">By Day of Week</h3>
+                  <sc-for list="{{mv.days}}" as="a" hint-placeholder-count="2">
+                    <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
+                  </sc-for>
+                </div>
+              </sc-if>
             </div>
             <div class="col-side">
               <div class="hlist">
@@ -605,6 +775,7 @@
                     <span class="cell {{h.cls}}" aria-hidden="true">
                       <sc-if value="{{h.isGone}}" hint-placeholder-val="{{ false }}"><svg class="i"><use href="#i-x"></use></svg></sc-if>
                       <sc-if value="{{h.isBeer}}" hint-placeholder-val="{{ false }}"><span class="pint"><svg><use href="#i-pint"></use></svg></span></sc-if>
+                      <sc-if value="{{h.isUnknown}}" hint-placeholder-val="{{ false }}"><span>?</span></sc-if>
                     </span>
                     <span class="a">{{h.activity}}</span>
                     <span class="w">{{h.when}}</span>

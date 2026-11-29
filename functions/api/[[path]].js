@@ -35,12 +35,16 @@ function assertExpectedSeason(season, expectedSeasonId) {
 function normalizeSnapshot(raw, memberIds) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const att = raw.attendance && typeof raw.attendance === "object" ? raw.attendance : {};
+  const acts = Array.isArray(raw.activities) && raw.activities.length
+    ? raw.activities.map((a) => [String(a.activity || "").trim().toLowerCase(), String(a.game || "").trim(), String(a.location || "").trim()])
+    : [[String(raw.activity || "").trim().toLowerCase(), String(raw.game || "").trim(), String(raw.location || "").trim()]];
   return JSON.stringify([
     String(raw.date || ""),
     String(raw.activity || "").trim().toLowerCase(),
     String(raw.game || "").trim(),
     String(raw.location || "").trim(),
     String(raw.notes || "").trim(),
+    acts,
     memberIds.map((id) => !!att[id])
   ]);
 }
@@ -69,16 +73,28 @@ async function writeGathering(request, env, existingId = null) {
         "INSERT INTO attendance (gathering_id, member_id, present, recorded_by_discord_id) SELECT id, ?, ?, ? FROM gatherings WHERE season_id = ? AND date = ? AND activity = ? COLLATE NOCASE ON CONFLICT (gathering_id, member_id) DO UPDATE SET present = excluded.present, recorded_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), recorded_by_discord_id = excluded.recorded_by_discord_id"
       ).bind(memberId, gathering.attendance[memberId] ? 1 : 0, null, season.id, gathering.date, gathering.activity));
     }
+    if (gathering.activities.length > 1) {
+      gathering.activities.forEach((entry, idx) => {
+        statements.push(env.DB.prepare(
+          "INSERT INTO gathering_activities (gathering_id, sort_order, activity, game, location) SELECT id, ?, ?, ?, ? FROM gatherings WHERE season_id = ? AND date = ? AND activity = ? COLLATE NOCASE"
+        ).bind(idx, entry.activity, entry.game, entry.location, season.id, gathering.date, gathering.activity));
+      });
+    }
   } else {
     const exists = await env.DB.prepare("SELECT id, date, activity, notes, game, location FROM gatherings WHERE id = ? AND season_id = ? LIMIT 1").bind(existingId, season.id).first();
     if (!exists) throw new ApiError(404, "Gathering not found in the current season.");
     if (body.expectedSnapshot) {
       const currentAttRows = await env.DB.prepare("SELECT member_id, present FROM attendance WHERE gathering_id = ?").bind(existingId).all();
+      let currentActRows = [];
+      try {
+        const res = await env.DB.prepare("SELECT activity, game, location FROM gathering_activities WHERE gathering_id = ? ORDER BY sort_order, id").bind(existingId).all();
+        currentActRows = res.results || [];
+      } catch (_) { /* table optional in older unit mocks */ }
       const currentAtt = Object.fromEntries(memberIds.map((id) => [id, false]));
       for (const row of currentAttRows.results || []) {
         if (Object.hasOwn(currentAtt, row.member_id)) currentAtt[row.member_id] = !!row.present;
       }
-      const actualSnap = normalizeSnapshot({ ...exists, attendance: currentAtt }, memberIds);
+      const actualSnap = normalizeSnapshot({ ...exists, activities: currentActRows.length ? currentActRows : undefined, attendance: currentAtt }, memberIds);
       const expectedSnap = normalizeSnapshot(body.expectedSnapshot, memberIds);
       if (expectedSnap && actualSnap !== expectedSnap) {
         throw new ApiError(409, "Someone else updated this gathering while you were editing. Refresh before saving.");
@@ -91,6 +107,14 @@ async function writeGathering(request, env, existingId = null) {
       statements.push(env.DB.prepare(
         "INSERT INTO attendance (gathering_id, member_id, present, recorded_by_discord_id) VALUES (?, ?, ?, ?) ON CONFLICT (gathering_id, member_id) DO UPDATE SET present = excluded.present, recorded_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), recorded_by_discord_id = excluded.recorded_by_discord_id"
       ).bind(existingId, memberId, gathering.attendance[memberId] ? 1 : 0, null));
+    }
+    statements.push(env.DB.prepare("DELETE FROM gathering_activities WHERE gathering_id = ?").bind(existingId));
+    if (gathering.activities.length > 1) {
+      gathering.activities.forEach((entry, idx) => {
+        statements.push(env.DB.prepare(
+          "INSERT INTO gathering_activities (gathering_id, sort_order, activity, game, location) VALUES (?, ?, ?, ?, ?)"
+        ).bind(existingId, idx, entry.activity, entry.game, entry.location));
+      });
     }
   }
   const results = await env.DB.batch(statements);

@@ -76,16 +76,19 @@ const MEMBERS = [
   { id: 'n', name: 'Nathan' },
   { id: 'i', name: 'Isaiah' }
 ];
+const ALL_MEMBERS = [...MEMBERS, { id: 'john', name: 'John', alumni: true }];
 /* Keep the canonical data order above for imported masks and calculations.
    Every people-facing list uses this alphabetical display order instead. */
 const DISPLAY_MEMBERS = [...MEMBERS].sort((a, b) => a.name.localeCompare(b.name));
-const DEFAULT_ACTIVITIES = ['Video Games', 'Poker', 'Disc Golf', 'Board Games', 'Movie Night'];
-const LOCATION_OPTIONS = ['Studio', "Sterling's House", "Adam's House", "Julian's House", "Nathan's House", "Isaiah's House", 'Restaurant'];
+const ALL_DISPLAY_MEMBERS = [...ALL_MEMBERS].sort((a, b) => a.name.localeCompare(b.name));
+const DEFAULT_ACTIVITIES = ['Video Games', 'Board Games', 'Disc Golf', 'Movie Night', 'Poker', 'Other'];
+const LOCATION_OPTIONS = ['Studio', "Sterling's House", "Adam's House", "Julian's House", "Nathan's House", "Isaiah's House", "Oliver Parents' House", 'Restaurant'];
 const DETAIL_META = {
   'video games': { label: 'Video game', choose: 'Choose video game', enter: 'Enter video game' },
   'board games': { label: 'Board game', choose: 'Choose board game', enter: 'Enter board game' },
   'movie night': { label: 'Movie', choose: 'Choose movie', enter: 'Enter movie' },
   'disc golf': { label: 'Course', choose: 'Choose course', enter: 'Enter course' },
-  poker: { label: 'Poker game', choose: 'Choose poker game', enter: 'Enter poker game' }
+  poker: { label: 'Poker game', choose: 'Choose poker game', enter: 'Enter poker game' },
+  other: { label: 'Details', choose: 'Choose activity', enter: 'Enter activity' }
 };
 const GLASS_INNER = 116; // liquid column height in the glass svg (user units)

@@ -12,6 +12,7 @@ class Component extends DCLogic {
     } catch (_) { /* Storage can be unavailable in private browsing. */ }
     this.dispatch = this.dispatch.bind(this);
     this.bind = (name, payload) => () => this.dispatch(name, payload);
+    this.bindChange = (name, payload) => (e) => this.dispatch(name, { ...(payload || {}), value: e.target.value });
     const field = (name) => (e) => this.dispatch('setField', { field: name, value: e.target.value });
     this.fields = {
       setDate: field('date'), setActivity: field('activity'), setNotes: field('notes'),
@@ -297,14 +298,17 @@ class Component extends DCLogic {
     const expectedSeasonId = activeSeason && typeof activeSeason.id === 'number' ? activeSeason.id : undefined;
     if (name === 'saveGathering') {
       const f = S.form;
-      const activity = normalizeActivity(f.activity);
+      const activities = formActivities(f, S.seasons);
+      const primary = activities[0] || { activity: normalizeActivity(f.activity), game: selectedGame(f, S.seasons), location: selectedLocation(f, S.seasons) };
+      const summaryActivity = activities.length > 1 ? activities.map((a) => a.activity).join(' + ') : primary.activity;
       url = f.editId == null ? '/api/gatherings' : '/api/gatherings/' + encodeURIComponent(f.editId);
       method = f.editId == null ? 'POST' : 'PUT';
       body = {
         date: f.date,
-        activity: activity,
-        game: activity.toLowerCase() === 'mixed activities' ? '' : selectedGame(f, S.seasons),
-        location: selectedLocation(f, S.seasons),
+        activity: summaryActivity,
+        game: primary.game,
+        location: primary.location,
+        activities: activities,
         notes: f.notes,
         attendance: f.att,
         expectedSeasonId: expectedSeasonId,
@@ -395,8 +399,8 @@ class Component extends DCLogic {
     const ctx = buildContext(this.state);
     const viewSelector = SELECTORS[ctx.view] || SELECTORS.board;
     return {
-      ...SELECTORS.shell(ctx, this.bind),
-      ...viewSelector(ctx, this.bind),
+      ...SELECTORS.shell(ctx, this.bind, this.bindChange),
+      ...viewSelector(ctx, this.bind, this.bindChange),
       ...this.fields,
       dataRefreshing: !!this.state.dataRefreshing,
       syncStatusText: this.state.syncError

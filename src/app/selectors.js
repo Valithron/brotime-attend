@@ -5,6 +5,7 @@ function fmtDate(iso) {
     wd: d.toLocaleDateString('en-US', { weekday: 'long' }), d: d.getDate(),
     mo: d.toLocaleDateString('en-US', { month: 'short' }),
     month: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+    shortMonth: d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
     when: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
   };
 }
@@ -12,9 +13,9 @@ function pipsFor(strikes, hit) { return [0, 1, 2, 3, 4].map((i) => ({ cls: hit ?
 /* vertical offset of the liquid for n strikes (0 = empty, hidden below the glass) */
 function liquidShift(n) { return n <= 0 ? GLASS_INNER + 12 : Math.round((1 - Math.min(n, STRIKE_LIMIT) / STRIKE_LIMIT) * (GLASS_INNER - 8)); }
 function liquidClass(strikes) { return strikes === STRIKE_LIMIT - 1 ? 'hot' : ''; }
-/* one cell vocabulary everywhere: here | gone (empty seat) | beer */
-function cellCls(c) { return c.here ? 'here' : (c.beer ? 'beer' : 'gone'); }
-function outcomeText(c) { return c.here ? 'present' : (c.beer ? 'absent, beer earned' : 'absent'); }
+/* one cell vocabulary everywhere: here | gone (empty seat) | beer | unknown */
+function cellCls(c) { return c.unknown ? 'unknown' : (c.here ? 'here' : (c.beer ? 'beer' : 'gone')); }
+function outcomeText(c) { return c.unknown ? 'unknown' : (c.here ? 'present' : (c.beer ? 'absent, beer earned' : 'absent')); }
 function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
 
 const SHARE_URL = 'https://brotime719.com/';
@@ -31,10 +32,10 @@ function shareDate(iso) {
 }
 
 function eventForShare(S, id, archive) {
-  if (!archive) return S.seasons.flatMap(season => season.sessions).find(event => event.id === id);
-  const event = (S.discordEvents || []).find(event => event.id === id);
+  if (!archive) return S.seasons.flatMap((season) => season.sessions).find((event) => event.id === id);
+  const event = (S.discordEvents || []).find((event) => event.id === id);
   if (!event) return null;
-  const att = Object.fromEntries(MEMBERS.map(member => {
+  const att = Object.fromEntries(MEMBERS.map((member) => {
     const status = event.attendance && event.attendance[member.id] && event.attendance[member.id].status;
     return [member.id, status === 'present' ? true : status === 'absent' ? false : undefined];
   }));
@@ -69,7 +70,7 @@ function shareNames(session, present) {
 }
 
 function shareDebtText(season, session) {
-  if (!season || season.imported) return 'Beer debt: not tracked';
+  if (!season || season.imported || season.isAllTime) return 'Beer debt: not tracked';
   const ordered = sortSessions(season.sessions);
   const eventIndex = ordered.findIndex((event) => event.id === session.id);
   if (eventIndex < 0) return 'Beer debt: not tracked';
@@ -123,11 +124,25 @@ function shareMug(session) {
   return [...head, ...rows, "  '========='", '      ' + count + '/' + MEMBERS.length].join('\n');
 }
 
-function shareMessage(session, season) {
+function shareMetadataLine(session) {
+  const acts = sessionActivities(session);
+  if (acts.length > 1) {
+    return acts.map((a) => {
+      const m = formatActivityMetaItem(a);
+      return m ? a.activity + ' (' + m + ')' : a.activity;
+    }).join(' + ');
+  }
   const activity = String(session.activity || '').trim();
   const game = String(session.game || '').trim();
   const location = String(session.location || '').trim();
-  const metadata = [activity, game, location].filter(Boolean).join(' · ');
+  const meta = game && location && game.toLowerCase() === location.toLowerCase()
+    ? [activity, game]
+    : [activity, game, location];
+  return meta.filter(Boolean).join(' · ');
+}
+
+function shareMessage(session, season) {
+  const metadata = shareMetadataLine(session);
   const absent = shareNames(session, false);
   const lines = ['BroTime · ' + shareDate(session.date)];
   if (metadata) lines.push(metadata);
@@ -139,9 +154,6 @@ function shareMessage(session, season) {
 }
 
 function buildShareContext(S, season) {
-  /* A future row is a scheduled gathering until all five active attendance
-     values are recorded. Ignore that unrecorded row, but keep a future row
-     that already has complete results eligible as the latest saved record. */
   const sessions = sortSessions(season.sessions).filter((session) => !S.today || session.date <= S.today || shareAttendanceComplete(session));
   const session = sessions.length ? sessions[sessions.length - 1] : null;
   const complete = shareAttendanceComplete(session);
@@ -171,49 +183,187 @@ function buildShareContext(S, season) {
 
 function buildContext(S) {
   const season = viewedSeason(S);
-  const C = computeSeason(season);
-  const L = ledgerFor(season, C);
+  const memberList = membersForSeason(season, !!S.showAlumni);
+  const C = computeSeason(season, memberList);
+  const L = ledgerFor(season, C, memberList);
   const canEdit = canEditNow(S);
   const view = (S.view === 'record' && !canEdit) ? 'board' : S.view;
   const share = buildShareContext(S, season);
-  const mem = DISPLAY_MEMBERS.map((m) => {
+  const isHistorical = !!(season.imported || season.isAllTime);
+
+  const mem = memberList.map((m) => {
     const x = C.members[m.id];
     const l = L[m.id];
-    const pct = C.count ? Math.round(x.attended * 100 / C.count) : null;
+    const pct = x.knownCount ? Math.round(x.attended * 100 / x.knownCount) : null;
     const pints = [];
     for (let i = 0; i < l.owed; i++) pints.push({ cls: 'owed' });
     for (let i = 0; i < l.fulfilled; i++) pints.push({ cls: 'paid' });
-    return { ...x, ...l, pct: pct, pctText: pct == null ? '–' : pct + '%', pints: pints, strikeLabel: x.strikes + ' of ' + STRIKE_LIMIT + ' strikes' };
+    return { ...x, ...l, pct: pct, pctText: pct == null ? '–' : pct + '%', pints: pints, strikeLabel: isHistorical ? (x.attended + ' of ' + x.knownCount + ' attended') : (x.strikes + ' of ' + STRIKE_LIMIT + ' strikes') };
   });
+
   const totals = {
     earned: mem.reduce((a, m) => a + m.earned.length, 0),
     fulfilled: mem.reduce((a, m) => a + m.fulfilled, 0)
   };
   totals.owed = totals.earned - totals.fulfilled;
-  return { S: S, season: season, C: C, L: L, canEdit: canEdit, view: view, mem: mem, totals: totals, share: share };
+
+  const liveSeason = currentSeason(S);
+  let liveOwed = totals.owed;
+  if (liveSeason && liveSeason.id !== season.id) {
+    const liveC = computeSeason(liveSeason, DISPLAY_MEMBERS);
+    const liveL = ledgerFor(liveSeason, liveC, DISPLAY_MEMBERS);
+    liveOwed = DISPLAY_MEMBERS.reduce((sum, m) => sum + liveL[m.id].owed, 0);
+  }
+
+  return { S: S, season: season, memberList: memberList, isHistorical: isHistorical, C: C, L: L, canEdit: canEdit, view: view, mem: mem, totals: totals, liveOwed: liveOwed, share: share };
 }
 
 function sessionRow(ctx, bind, r) {
   const d = fmtDate(r.s.date);
   const open = ctx.S.openId === r.s.id;
   const anyBeer = r.outcomes.some((o) => o.beer);
-  const allHere = r.present === MEMBERS.length;
+  const allHere = r.known > 0 && r.present === r.known;
   const orderedOutcomes = [...r.outcomes].sort((a, b) => a.name.localeCompare(b.name));
-  const away = orderedOutcomes.filter((o) => !o.here).map((o) => o.name + (o.beer ? ' (beer earned)' : ''));
-  const eventMeta = [r.s.game, r.s.location].filter(Boolean).join(' · ');
+  const away = orderedOutcomes.filter((o) => !o.here && !o.unknown).map((o) => o.name + (o.beer ? ' (beer earned)' : ''));
+  const title = formatSessionTitle(r.s);
+  const eventMeta = formatSessionMeta(r.s);
   return {
     ...eventShareView(ctx.S, r.s.id, false, bind),
     isRow: true, isHead: false, label: '', id: r.s.id, wd: d.wd, d: d.d, mo: d.mo, when: d.when,
-    activity: r.s.activity, eventMeta: eventMeta, hasEventMeta: !!eventMeta, location: r.s.location || '',
+    activity: title, eventMeta: eventMeta, hasEventMeta: !!eventMeta, location: r.s.location || '',
     notes: r.s.notes, hasNotes: !!r.s.notes, allHere: allHere,
     open: open, canEdit: ctx.canEdit, rowCls: open ? 'open' : '', dotCls: anyBeer ? 'beer' : (allHere ? 'full' : ''),
-    aria: r.s.activity + (eventMeta ? ', ' + eventMeta : '') + ', ' + d.wd + ' ' + d.when + ', ' + (allHere ? 'everyone present' : 'absent: ' + away.join(', ')),
+    aria: title + (eventMeta ? ', ' + eventMeta : '') + ', ' + d.wd + ' ' + d.when + ', ' + (allHere ? 'everyone present' : 'absent: ' + (away.join(', ') || 'none')),
     chips: orderedOutcomes.map((o) => ({ initial: o.initial, cls: cellCls(o), tip: o.name + ' ' + outcomeText(o) })),
-    effects: orderedOutcomes.filter((o) => !o.here).map((o) => ({
+    effects: orderedOutcomes.filter((o) => !o.here && !o.unknown).map((o) => ({
       id: o.id, name: o.name, beer: o.beer, pips: pipsFor(o.strikes, o.beer),
-      aria: o.name + (o.beer ? ' reached ' + STRIKE_LIMIT + ' strikes and earned a beer' : ' now at ' + o.strikes + ' of ' + STRIKE_LIMIT + ' strikes')
+      showPips: !ctx.isHistorical,
+      aria: o.name + (ctx.isHistorical ? ' absent' : (o.beer ? ' reached ' + STRIKE_LIMIT + ' strikes and earned a beer' : ' now at ' + o.strikes + ' of ' + STRIKE_LIMIT + ' strikes'))
     })),
     toggle: bind('toggleGathering', { id: r.s.id }), edit: bind('startEdit', { id: r.s.id }), openBoard: bind('openGathering', { id: r.s.id })
+  };
+}
+
+function buildBreakdownBars(map, { minCount = 1, maxItems = 12, sortByWeekday = false } = {}) {
+  const entries = Object.keys(map).map((k) => ({
+    name: k,
+    p: map[k].p,
+    t: map[k].t,
+    v: map[k].t ? Math.round(map[k].p * 100 / map[k].t) : 0
+  }));
+  const filtered = entries.filter((e) => e.t >= minCount);
+  const list = filtered.length ? filtered : entries;
+  if (sortByWeekday) {
+    list.sort((a, b) => WEEKDAY_ORDER.indexOf(a.name) - WEEKDAY_ORDER.indexOf(b.name));
+  } else {
+    list.sort((a, b) => b.v - a.v || b.t - a.t || a.name.localeCompare(b.name));
+  }
+  return list.slice(0, maxItems).map((a) => ({
+    name: a.name,
+    pct: a.v + '%',
+    w: a.v + '%',
+    sub: a.p + '/' + a.t,
+    aria: a.name + ': ' + a.v + '%, ' + a.p + ' of ' + plural(a.t, 'gathering', 'gatherings')
+  }));
+}
+
+function buildGroupTrends(ctx) {
+  const rows = ctx.C.rows;
+  let totalPresent = 0;
+  let totalKnown = 0;
+  let fullHouses = 0;
+  let curFullStreak = 0;
+  let bestFullStreak = 0;
+  const byCategory = {};
+  const byGame = {};
+  const byLocation = {};
+  const byWeekday = {};
+  const byMonth = {};
+
+  const bump = (map, key, p, k) => {
+    if (!key || !k) return;
+    if (!map[key]) map[key] = { p: 0, k: 0, n: 0 };
+    map[key].p += p;
+    map[key].k += k;
+    map[key].n++;
+  };
+
+  rows.forEach((r) => {
+    if (!r.known) return;
+    totalPresent += r.present;
+    totalKnown += r.known;
+    if (r.present === r.known) {
+      fullHouses++;
+      curFullStreak++;
+      if (curFullStreak > bestFullStreak) bestFullStreak = curFullStreak;
+    } else {
+      curFullStreak = 0;
+    }
+    const acts = sessionActivities(r.s);
+    [...new Set(acts.map((a) => a.activity).filter(Boolean))].forEach((c) => bump(byCategory, c, r.present, r.known));
+    [...new Set(acts.map((a) => a.game).filter(Boolean))].forEach((g) => bump(byGame, g, r.present, r.known));
+    [...new Set(acts.map((a) => a.location).filter(Boolean))].forEach((l) => bump(byLocation, l, r.present, r.known));
+    bump(byWeekday, weekdayOf(r.s.date), r.present, r.known);
+    const moKey = r.s.date.slice(0, 7);
+    bump(byMonth, moKey, r.present, r.known);
+  });
+
+  const avgPct = totalKnown ? Math.round(totalPresent * 100 / totalKnown) : 0;
+  const fullPct = rows.length ? Math.round(fullHouses * 100 / rows.length) : 0;
+
+  const formatGroupBars = (map, { minN = 1, maxItems = 12, sortByWeekday = false } = {}) => {
+    const list = Object.keys(map).map((k) => ({
+      name: k,
+      n: map[k].n,
+      v: map[k].k ? Math.round(map[k].p * 100 / map[k].k) : 0
+    }));
+    const filtered = list.filter((x) => x.n >= minN);
+    const chosen = filtered.length ? filtered : list;
+    if (sortByWeekday) {
+      chosen.sort((a, b) => WEEKDAY_ORDER.indexOf(a.name) - WEEKDAY_ORDER.indexOf(b.name));
+    } else {
+      chosen.sort((a, b) => b.v - a.v || b.n - a.n || a.name.localeCompare(b.name));
+    }
+    return chosen.slice(0, maxItems).map((a) => ({
+      name: a.name,
+      pct: a.v + '%',
+      w: a.v + '%',
+      sub: plural(a.n, 'night', 'nights'),
+      aria: a.name + ': ' + a.v + '% average turnout across ' + plural(a.n, 'gathering', 'gatherings')
+    }));
+  };
+
+  const monthKeys = Object.keys(byMonth).sort().slice(-12);
+  const months = monthKeys.map((ym) => {
+    const d = fmtDate(ym + '-15');
+    const rec = byMonth[ym];
+    const v = rec.k ? Math.round(rec.p * 100 / rec.k) : 0;
+    return {
+      name: d.shortMonth,
+      pct: v + '%',
+      w: v + '%',
+      sub: plural(rec.n, 'night', 'nights'),
+      aria: d.month + ': ' + v + '% turnout across ' + plural(rec.n, 'gathering', 'gatherings')
+    };
+  });
+
+  const categories = formatGroupBars(byCategory);
+  const games = formatGroupBars(byGame, { minN: rows.length > 10 ? 2 : 1, maxItems: 12 });
+  const locations = formatGroupBars(byLocation, { maxItems: 12 });
+  const weekdays = formatGroupBars(byWeekday, { sortByWeekday: true });
+
+  return {
+    kpis: [
+      { label: 'Gatherings', val: String(rows.length), sub: ctx.season.name },
+      { label: 'Avg Turnout', val: rows.length ? avgPct + '%' : '–', sub: totalKnown ? totalPresent + '/' + totalKnown + ' seats' : '' },
+      { label: 'Full Houses', val: String(fullHouses), sub: rows.length ? fullPct + '% of nights' : '' },
+      { label: 'Full Streak', val: String(bestFullStreak), sub: bestFullStreak === 1 ? 'night best' : 'nights best' }
+    ],
+    weekdays, hasWeekdays: weekdays.length > 0,
+    categories, hasCategories: categories.length > 0,
+    games, hasGames: games.length > 0,
+    locations, hasLocations: locations.length > 0,
+    months, hasMonths: months.length > 1
   };
 }
 
@@ -237,7 +387,7 @@ const SELECTORS = {
       { key: 'board', label: 'Board', icon: 'i-board' },
       { key: 'member', label: 'Members', icon: 'i-members' },
       ...(ctx.canEdit ? [{ key: 'record', label: 'Record', icon: 'i-plus', cta: true }] : []),
-      { key: 'ledger', label: 'Ledger', icon: 'i-ledger', badge: ctx.totals.owed },
+      { key: 'ledger', label: 'Ledger', icon: 'i-ledger', badge: ctx.liveOwed },
       { key: 'history', label: 'History', icon: 'i-history' }
     ];
     const tabs = keys.map((t) => ({
@@ -246,12 +396,23 @@ const SELECTORS = {
       cls: (ctx.view === t.key ? 'on ' : '') + (t.cta ? 'cta' : ''), current: ctx.view === t.key ? 'page' : 'false',
       hasBadge: !!t.badge, badge: t.badge || 0, go: bind('nav', { view: t.key })
     }));
-    const seasonList = [...S.seasons].filter((s) => !s.imported).reverse().map((s) => ({
+    const liveSeasons = [...S.seasons].filter((s) => !s.imported).reverse();
+    const archivedSeasons = [...S.seasons].filter((s) => s.imported).sort((a, b) => b.name.localeCompare(a.name));
+    const totalAllCount = S.seasons.reduce((sum, s) => sum + (s.sessions ? s.sessions.length : 0), 0);
+    const seasonList = [...liveSeasons, ...archivedSeasons].map((s) => ({
       key: s.id, name: s.name, count: s.sessions.length,
       aria: s.name + ', ' + plural(s.sessions.length, 'gathering', 'gatherings') + (s.closed ? ', archived' : ''),
       cls: ctx.season.id === s.id ? 'on' : '',
       pick: bind('pickSeason', { id: s.closed ? s.id : null })
     }));
+    if (archivedSeasons.length > 0) {
+      seasonList.push({
+        key: 'all', name: 'All Time', count: totalAllCount,
+        aria: 'All Time, ' + plural(totalAllCount, 'gathering', 'gatherings'),
+        cls: ctx.season.id === 'all' ? 'on' : '',
+        pick: bind('pickSeason', { id: 'all' })
+      });
+    }
     return {
       viewKey: ctx.view, roleKey: 'public', seasonKey: ctx.season.id,
       seasonName: ctx.season.name, viewingClosed: !!ctx.season.closed, seasonCount: ctx.C.count,
@@ -280,12 +441,15 @@ const SELECTORS = {
       isBoard: ctx.view === 'board', isRecord: ctx.view === 'record', isLedger: ctx.view === 'ledger',
       isHistory: ctx.view === 'history', isMember: ctx.view === 'member',
       canEdit: ctx.canEdit, goRecord: bind('nav', { view: 'record' }),
+      goLiveSeason: bind('pickSeason', { id: null }),
       hasToast: !!S.toast, toastText: S.toast ? S.toast.text : '', toastPint: !!(S.toast && S.toast.pint)
     };
   },
 
   board(ctx, bind) {
     const C = ctx.C;
+    const S = ctx.S;
+    const boardMode = S.boardMode === 'trends' ? 'trends' : 'overview';
     const ranked = [...ctx.mem].sort((a, b) => ((b.pct == null ? -1 : b.pct) - (a.pct == null ? -1 : a.pct)) || (a.strikes - b.strikes) || a.name.localeCompare(b.name));
     let rank = 0; let last = -2;
     const seats = ranked.map((m, i) => {
@@ -293,10 +457,11 @@ const SELECTORS = {
       if (p !== last) { rank = i + 1; last = p; }
       const owedText = m.owed ? ', ' + plural(m.owed, 'beer', 'beers') + ' owed' : '';
       const paidText = m.fulfilled ? ', ' + m.fulfilled + ' settled' : '';
+      const strikes = ctx.isHistorical ? 0 : m.strikes;
       return {
-        id: m.id, name: m.name, pctText: m.pctText, strikes: m.strikes, owed: m.owed, pints: m.pints, strikeLabel: m.strikeLabel,
-        rank: C.count ? rank : '', cls: m.strikes === STRIKE_LIMIT - 1 ? 'hot' : '',
-        shift: liquidShift(m.strikes), liqCls: liquidClass(m.strikes),
+        id: m.id, name: m.name, pctText: m.pctText, strikes: strikes, owed: m.owed, pints: m.pints, strikeLabel: m.strikeLabel,
+        rank: C.count ? rank : '', cls: !ctx.isHistorical && m.strikes === STRIKE_LIMIT - 1 ? 'hot' : '',
+        shift: liquidShift(strikes), liqCls: liquidClass(strikes),
         aria: m.name + ', ' + m.pctText + ' attendance' + (C.count ? ', rank ' + rank : '') + ', ' + m.strikeLabel + owedText + paidText,
         open: bind('openMember', { id: m.id })
       };
@@ -307,21 +472,34 @@ const SELECTORS = {
       const d = fmtDate(r.s.date);
       const mo = d.mo !== prevMonth ? d.mo : '';
       prevMonth = d.mo;
-      return { id: r.s.id, d: d.d, mo: mo, n: r.present, fullCls: r.present === MEMBERS.length ? 'full' : '', tip: d.when + ' · ' + r.s.activity + ' · ' + r.present + ' of ' + MEMBERS.length + ' present', go: bind('openGathering', { id: r.s.id }) };
+      const title = formatSessionTitle(r.s);
+      return { id: r.s.id, d: d.d, mo: mo, n: r.present, fullCls: r.known > 0 && r.present === r.known ? 'full' : '', tip: d.when + ' · ' + title + ' · ' + r.present + ' of ' + r.known + ' present', go: bind('openGathering', { id: r.s.id }) };
     });
     const rows = ctx.mem.map((m) => ({
       id: m.id, name: m.name, initial: m.initial, open: bind('openMember', { id: m.id }),
       cells: m.cells.slice(-24).map((c) => ({
-        sid: c.sid, cls: cellCls(c), isGone: !c.here && !c.beer, isBeer: c.beer,
+        sid: c.sid, cls: cellCls(c), isGone: !c.here && !c.beer && !c.unknown, isBeer: c.beer, isUnknown: !!c.unknown,
         tip: m.name + ' · ' + fmtDate(c.date).when + ' · ' + c.activity + ' · ' + outcomeText(c),
         go: bind('openGathering', { id: c.sid })
       }))
     }));
+    const trends = boardMode === 'trends' ? buildGroupTrends(ctx) : { kpis: [], weekdays: [], categories: [], games: [], locations: [], months: [] };
     return {
+      boardModes: [
+        { key: 'overview', label: 'Overview', cls: boardMode === 'overview' ? 'on' : '', on: boardMode === 'overview', pick: bind('setBoardMode', { mode: 'overview' }) },
+        { key: 'trends', label: 'Trends', cls: boardMode === 'trends' ? 'on' : '', on: boardMode === 'trends', pick: bind('setBoardMode', { mode: 'trends' }) }
+      ],
+      showBoardOverview: boardMode === 'overview',
+      showBoardTrends: boardMode === 'trends',
+      isAllTime: !!ctx.season.isAllTime,
+      showAlumni: !!S.showAlumni,
+      alumniCls: S.showAlumni ? 'on' : '',
+      toggleAlumni: bind('toggleAlumni'),
+      trends: trends,
       seats: seats, matrix: { cols: cols, rows: rows },
       recent: [...C.rows].reverse().slice(0, 5).map((r) => sessionRow(ctx, bind, r)),
       hasSessions: C.count > 0, noSessions: C.count === 0,
-      hasShareGathering: ctx.share.hasGathering,
+      hasShareGathering: !ctx.isHistorical && ctx.share.hasGathering,
       shareDate: ctx.share.date,
       shareDisabled: ctx.share.disabled,
       shareBlocked: ctx.share.blocked,
@@ -336,7 +514,8 @@ const SELECTORS = {
     };
   },
 
-  record(ctx, bind) {
+  record(ctx, bind, bindChange) {
+    const onChange = bindChange || (() => () => {});
     const S = ctx.S;
     const f = S.form;
     const base = strikesBefore(ctx.season, f.date, f.editId);
@@ -363,17 +542,55 @@ const SELECTORS = {
     MEMBERS.forEach((m) => { const v = f.att[m.id]; if (v === true) tally.p++; else if (v === false) tally.a++; else tally.u++; });
     const isEditing = !!f.editId;
     const activityKey = normalizeActivity(f.activity).toLowerCase();
+    const primaryIsDiscGolf = activityKey === 'disc golf';
     const showActivityDetail = !!activityKey && activityKey !== 'mixed activities';
     const detailMeta = detailMetaFor(f.activity);
     const locationOptions = liveLocationsFor(S.seasons).map((name) => ({ name }));
     const detailOptions = liveDetailsFor(S.seasons, f.activity).map((name) => ({ name }));
+
+    const extraRows = (f.extraActivities || []).map((entry, index) => {
+      const eKey = normalizeActivity(entry.activity).toLowerCase();
+      const eDisc = eKey === 'disc golf';
+      const eMeta = detailMetaFor(entry.activity);
+      const eShowDetail = !!eKey && eKey !== 'mixed activities';
+      return {
+        index: index,
+        num: index + 2,
+        activity: entry.activity,
+        gameChoice: entry.gameChoice,
+        gameOther: entry.gameOther,
+        locationChoice: entry.locationChoice,
+        locationOther: entry.locationOther,
+        showLocation: !eDisc,
+        showDetail: eShowDetail,
+        detailLabel: eMeta.label,
+        detailPlaceholder: eMeta.choose,
+        detailOtherPlaceholder: eMeta.enter,
+        isLocationOther: !eDisc && entry.locationChoice === 'Other',
+        isDetailOther: eShowDetail && entry.gameChoice === 'Other',
+        categoryOptions: names.map((name) => ({ name })),
+        locationOptions: locationOptions,
+        detailOptions: liveDetailsFor(S.seasons, entry.activity).map((name) => ({ name })),
+        setActivity: onChange('setExtraField', { index, field: 'activity' }),
+        setLocationChoice: onChange('setExtraField', { index, field: 'locationChoice' }),
+        setLocationOther: onChange('setExtraField', { index, field: 'locationOther' }),
+        setGameChoice: onChange('setExtraField', { index, field: 'gameChoice' }),
+        setGameOther: onChange('setExtraField', { index, field: 'gameOther' }),
+        remove: bind('removeExtraActivity', { index })
+      };
+    });
+
     return {
       form: f, isEditing: isEditing, recTitle: isEditing ? 'Edit gathering' : 'New gathering',
       locationOptions: locationOptions,
+      showPrimaryLocation: !primaryIsDiscGolf,
       showActivityDetail: showActivityDetail, detailOptions: detailOptions,
       detailLabel: detailMeta.label, detailPlaceholder: detailMeta.choose, detailOtherPlaceholder: detailMeta.enter,
-      isLocationOther: f.locationChoice === 'Other',
+      isLocationOther: !primaryIsDiscGolf && f.locationChoice === 'Other',
       isDetailOther: showActivityDetail && f.gameChoice === 'Other',
+      extraRows: extraRows,
+      canAddExtra: extraRows.length < 3,
+      addExtraActivity: bind('addExtraActivity'),
       cancelEdit: bind('cancelEdit'),
       actChips: names.map((a) => {
         const on = activityKey === a.toLowerCase();
@@ -422,6 +639,8 @@ const SELECTORS = {
     for (let i = 0; i < t.fulfilled; i++) rail.push({ cls: 'paid' });
     if (!rail.length) rail.push({ cls: 'none' });
     return {
+      isHistoricalLedger: ctx.isHistorical,
+      isLiveLedger: !ctx.isHistorical,
       tabRail: rail,
       tabRailLabel: t.earned ? plural(t.earned, 'beer', 'beers') + ' earned: ' + t.owed + ' owed, ' + t.fulfilled + ' settled' : 'No beers earned yet',
       tabCards: ctx.mem.map((m) => ({
@@ -438,7 +657,7 @@ const SELECTORS = {
 
   history(ctx, bind) {
     const hf = ctx.S.histFilter;
-    const rows = [...ctx.C.rows].reverse().filter((r) => hf === 'all' || !r.s.att[hf]);
+    const rows = [...ctx.C.rows].reverse().filter((r) => hf === 'all' || r.s.att[hf] === false);
     const historyMode = ctx.S.historyMode || 'live';
     const history = [];
     let month = '';
@@ -451,7 +670,7 @@ const SELECTORS = {
       history.push(sessionRow(ctx, bind, r));
     });
     const histFilters = [{ key: 'all', label: 'All', aria: 'All gatherings', on: hf === 'all', hasAvatar: false, initial: '', cls: hf === 'all' ? 'on' : '', pick: bind('filterHistory', { id: 'all' }) }]
-      .concat(DISPLAY_MEMBERS.map((m) => ({ key: m.id, label: m.name, aria: m.name + ', gatherings missed', on: hf === m.id, hasAvatar: true, initial: m.name[0], cls: hf === m.id ? 'on' : '', pick: bind('filterHistory', { id: m.id }) })));
+      .concat(ctx.memberList.map((m) => ({ key: m.id, label: m.name, aria: m.name + ', gatherings missed', on: hf === m.id, hasAvatar: true, initial: m.name[0], cls: hf === m.id ? 'on' : '', pick: bind('filterHistory', { id: m.id }) })));
     const archiveMembers = [...(ctx.S.discordMembers || [])].sort((a, b) => a.name.localeCompare(b.name));
     const archiveRows = [];
     const entries = [
@@ -510,18 +729,20 @@ const SELECTORS = {
       const presentCount = states.filter((m) => m.status === 'present').length;
       const absentCount = states.filter((m) => m.status === 'absent').length;
       const unknownCount = states.filter((m) => m.status === 'unknown').length;
-      const eventMeta = [event.activity, event.game, event.location].filter(Boolean).join(' · ');
+      const title = formatSessionTitle(event);
+      const metaPart = formatSessionMeta(event);
+      const eventMeta = [title, metaPart].filter(Boolean).join(' · ');
       archiveRows.push({
         ...eventShareView(ctx.S, event.id, true, bind),
         isHead: false, isRow: true, isNote: false, isEvent: true, id: event.id, open: ctx.S.openId === event.id,
         rowCls: ctx.S.openId === event.id ? 'open' : '', dotCls: 'archive-event',
         day: eventDate.d, month: eventDate.mo, date: eventDate.when, title: event.title, eventMeta: eventMeta, hasEventMeta: !!eventMeta,
-        countText: presentCount + ' present · ' + absentCount + ' absent · ' + unknownCount + ' unknown',
+        countText: presentCount + ' present · ' + absentCount + ' absent' + (unknownCount ? ' · ' + unknownCount + ' unknown' : ''),
         confidence: confidenceLabel(event.dateConfidence), sourcePostedAt: event.sourcePostedAt || '',
         chips: states.map((m) => ({ initial: m.initial, cls: m.cls, tip: m.tip })),
         members: states, hasMembers: states.length > 0, hasSourceNote: !!event.sourceNote, sourceNote: event.sourceNote || '',
         toggle: bind('toggleDiscordRecord', { id: event.id }),
-        aria: event.title + ', ' + fmtDate(event.date).when + ', ' + presentCount + ' present, ' + absentCount + ' absent, ' + unknownCount + ' unknown'
+        aria: event.title + ', ' + fmtDate(event.date).when + ', ' + presentCount + ' present, ' + absentCount + ' absent'
       });
     });
     return {
@@ -538,10 +759,29 @@ const SELECTORS = {
 
   member(ctx, bind) {
     const C = ctx.C;
-    const mm = ctx.mem.find((x) => x.id === ctx.S.memberId) || ctx.mem[0];
+    const S = ctx.S;
+    const mm = ctx.mem.find((x) => x.id === S.memberId) || ctx.mem[0];
     const yOf = (v) => 100 - Math.max(2, Math.min(98, v * 100));
     const pts = (arr) => arr.map((v, i) => (C.count > 1 ? (i / (C.count - 1)) * 300 : 150).toFixed(1) + ',' + yOf(v).toFixed(1)).join(' ');
-    const acts = Object.keys(mm.byActivity).map((k) => ({ k: k, v: Math.round(mm.byActivity[k].p * 100 / mm.byActivity[k].t), t: mm.byActivity[k].t })).sort((a, b) => b.v - a.v || b.t - a.t);
+    const acts = buildBreakdownBars(mm.byActivity, { maxItems: 10 });
+    const games = buildBreakdownBars(mm.byGame, { minCount: mm.knownCount > 10 ? 2 : 1, maxItems: 10 });
+    const locs = buildBreakdownBars(mm.byLocation, { maxItems: 10 });
+    const days = buildBreakdownBars(mm.byWeekday, { sortByWeekday: true });
+
+    const calloutSource = Object.keys(mm.byActivity).map((k) => ({
+      name: k, p: mm.byActivity[k].p, t: mm.byActivity[k].t,
+      v: mm.byActivity[k].t ? Math.round(mm.byActivity[k].p * 100 / mm.byActivity[k].t) : 0
+    })).filter((x) => x.t >= (mm.knownCount > 8 ? 2 : 1));
+    let calloutText = '';
+    if (calloutSource.length >= 2) {
+      const sorted = [...calloutSource].sort((a, b) => b.v - a.v || b.t - a.t);
+      const top = sorted[0];
+      const low = sorted[sorted.length - 1];
+      if (top.name !== low.name) {
+        calloutText = 'Strongest: ' + top.name + ' (' + top.v + '% · ' + top.p + '/' + top.t + ')  ·  Soft spot: ' + low.name + ' (' + low.v + '% · ' + low.p + '/' + low.t + ')';
+      }
+    }
+
     const CIRC = 2 * Math.PI * 42;
     const goTo = (sid) => bind('openGathering', { id: sid });
 
@@ -549,16 +789,17 @@ const SELECTORS = {
     const runs = [];
     let run = null;
     mm.cells.forEach((c, i) => {
+      if (c.unknown) return;
       if (c.here) { if (!run) { run = { start: i, len: 0 }; runs.push(run); } run.len++; } else run = null;
     });
-    const lastHere = mm.cells.length > 0 && mm.cells[mm.cells.length - 1].here;
+    const knownCells = mm.cells.filter((c) => !c.unknown);
+    const lastHere = knownCells.length > 0 && knownCells[knownCells.length - 1].here;
     const current = lastHere ? runs[runs.length - 1] : null;
     let best = null;
     runs.forEach((r) => { if (!best || r.len >= best.len) best = r; });
     const inRun = (r, i) => !!r && i >= r.start && i < r.start + r.len;
     const endOf = (r, i) => !!r && i === r.start + r.len - 1;
 
-    /* direct labels at the right end of the trend lines; nudged apart if they collide */
     const lastMe = mm.series.length ? mm.series[mm.series.length - 1] : 0;
     const lastAll = C.groupSeries.length ? C.groupSeries[C.groupSeries.length - 1] : 0;
     let topMe = yOf(lastMe); let topAll = yOf(lastAll);
@@ -569,17 +810,23 @@ const SELECTORS = {
       topMe = Math.max(4, Math.min(96, mid + (meAbove ? -GAP / 2 : GAP / 2)));
       topAll = Math.max(4, Math.min(96, mid + (meAbove ? GAP / 2 : -GAP / 2)));
     }
+    const strikes = ctx.isHistorical ? 0 : mm.strikes;
 
     return {
+      isAllTime: !!ctx.season.isAllTime,
+      showAlumni: !!S.showAlumni,
+      alumniCls: S.showAlumni ? 'on' : '',
+      toggleAlumni: bind('toggleAlumni'),
       switcher: ctx.mem.map((m) => ({ id: m.id, name: m.name, initial: m.initial, on: m.id === mm.id, cls: m.id === mm.id ? 'on' : '', pick: bind('openMember', { id: m.id }) })),
       mv: {
-        id: mm.id, name: mm.name, pctText: mm.pctText, strikes: mm.strikes, owed: mm.owed, strikeLabel: mm.strikeLabel, pints: mm.pints,
-        pintLabel: mm.earned.length ? plural(mm.earned.length, 'beer', 'beers') + ' earned: ' + mm.owed + ' owed, ' + mm.fulfilled + ' settled' : 'No beers earned',
-        shift: liquidShift(mm.strikes), liqCls: liquidClass(mm.strikes),
+        id: mm.id, name: mm.name, pctText: mm.pctText, strikes: strikes, owed: mm.owed, strikeLabel: mm.strikeLabel, pints: mm.pints,
+        pintLabel: ctx.isHistorical ? (mm.attended + ' of ' + mm.knownCount + ' gatherings attended') : (mm.earned.length ? plural(mm.earned.length, 'beer', 'beers') + ' earned: ' + mm.owed + ' owed, ' + mm.fulfilled + ' settled' : 'No beers earned'),
+        shift: liquidShift(strikes), liqCls: liquidClass(strikes),
         dash: ((mm.pct || 0) / 100 * CIRC).toFixed(1) + ' ' + CIRC.toFixed(1),
-        fraction: C.count ? mm.attended + '/' + C.count : '',
-        pctLabel: mm.pctText + ' attendance, ' + mm.attended + ' of ' + C.count + ' gatherings, ' + mm.missed + ' missed',
-        hasData: C.count > 0, noData: C.count === 0, hasLine: C.count > 1,
+        fraction: mm.knownCount ? mm.attended + '/' + mm.knownCount : '',
+        pctLabel: mm.pctText + ' attendance, ' + mm.attended + ' of ' + mm.knownCount + ' gatherings, ' + mm.missed + ' missed',
+        hasData: mm.knownCount > 0, noData: mm.knownCount === 0, hasLine: C.count > 1,
+        hasCallout: !!calloutText, calloutText: calloutText,
         line: pts(mm.series), avg: pts(C.groupSeries),
         endMe: { top: topMe.toFixed(1), text: Math.round(lastMe * 100) + '%' },
         endAll: { top: topAll.toFixed(1), text: Math.round(lastAll * 100) + '%' },
@@ -591,14 +838,17 @@ const SELECTORS = {
           const num = endOf(current, i) ? current.len : (endOf(best, i) ? best.len : null);
           return {
             sid: c.sid, cls: cellCls(c) + (isCur ? ' streak' : '') + (isBest ? ' best' : ''),
-            isGone: !c.here && !c.beer, isBeer: c.beer, hasNum: num != null, num: num,
+            isGone: !c.here && !c.beer && !c.unknown, isBeer: c.beer, isUnknown: !!c.unknown, hasNum: num != null, num: num,
             tip: fmtDate(c.date).when + ' · ' + c.activity + ' · ' + outcomeText(c),
             go: goTo(c.sid)
           };
         }),
-        acts: acts.map((a) => ({ name: a.k, pct: a.v + '%', w: a.v + '%', aria: a.k + ': ' + a.v + '% of ' + plural(a.t, 'gathering', 'gatherings') })),
+        acts: acts, hasActs: acts.length > 0,
+        games: games, hasGames: games.length > 0,
+        locs: locs, hasLocs: locs.length > 0,
+        days: days, hasDays: days.length > 0,
         hist: [...mm.cells].reverse().map((c) => ({
-          sid: c.sid, cls: cellCls(c), isGone: !c.here && !c.beer, isBeer: c.beer, activity: c.activity, when: fmtDate(c.date).when,
+          sid: c.sid, cls: cellCls(c), isGone: !c.here && !c.beer && !c.unknown, isBeer: c.beer, isUnknown: !!c.unknown, activity: c.activity, when: fmtDate(c.date).when,
           tip: c.activity + ', ' + fmtDate(c.date).when + ', ' + outcomeText(c), go: goTo(c.sid)
         }))
       }
