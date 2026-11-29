@@ -7,6 +7,7 @@ const CANONICAL_ACTIVITIES = {
   "movie night": "Movie Night",
   "mixed activities": "Mixed Activities",
   poker: "Poker",
+  "juice/wine night": "Juice/Wine Night",
   other: "Other"
 };
 
