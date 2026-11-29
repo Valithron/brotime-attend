@@ -1,61 +1,59 @@
 # BroTime Attendance
 
-A public attendance and beer-obligation tracker for five members: Sterling, Adam, Julian, Nathan, and Isaiah.
+A public attendance, stats, and beer-obligation tracker for BroTime (`https://brotime719.com/`), built with Cloudflare Pages, Pages Functions, and D1.
 
 ## Rules
 
+- Active roster: Adam, Isaiah, Julian, Nathan, and Sterling (with alumni member John included in historical seasons and optional in All Time).
 - Every missed gathering adds one strike, regardless of reason.
 - Each fifth accumulated strike creates one beer obligation and resets that member's active strike count to zero.
 - Fulfilling a beer obligation does not change strikes.
-- Each year starts empty. Historical records must remain separate and must never affect live totals.
+- Live `2026` strikes and beer obligations count from October 25, 2026 onward. Historical years (`2024`, `2025`, `2026 (Spring)`) remain read-only with forgiven beer debts and never affect live totals.
 
 ## Local preview
 
-The production app uses Pages Functions to read and write data. A plain static server cannot provide those API routes; it only serves the source files:
+The production app uses Cloudflare Pages Functions to read and write data. A plain static server serves the UI shell only without live D1 routes:
 
 ```sh
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000`. The source runner fetches its files over HTTP, so opening `index.html` directly as a `file://` URL will not work. The local server cannot provide live D1 reads or writes.
+Open `http://localhost:8000`. Do not open `index.html` directly via `file://`.
 
 ## Source layout
 
-- `index.html` starts the app.
-- `src/app/` contains the six existing application layers: configuration, rules, data, actions, selectors, and component glue. The runtime joins them in order.
-- `src/app.css` and `src/template.html` hold the presentation and page structure.
-- `src/bundle/` contains generated runtime, React, and font assets from the packaged prototype. Treat `manifest.json` as generated data; the bundled font license is kept in `FONT-LICENSE.txt`.
-- `scripts/prototype-runtime.js` loads the split files and assembles the page.
-- `prototype/Brotime_Tribunal.html` is the portable, bundled copy of the prototype.
+- `index.html` is the compiled, directly served entry page generated from `src/`.
+- `src/app/` contains the six application modules (`config.js`, `rules.js`, `data.js`, `actions.js`, `selectors.js`, `component.js`).
+- `src/app.css` and `src/template.html` hold the presentation, monochrome SVG sprite, and view structure.
+- `functions/` holds the Cloudflare Pages Functions API (`/api/state`, `/api/gatherings`, `/api/payments`, `/api/seasons`, `/api/unlock`, `/api/lock`) and helpers (`_lib/db.js`, `_lib/auth.js`).
+- `migrations/` contains D1 SQL migrations `0001` through `0008` (initial schema, event details, Discord historical import, multi-activity gatherings, category/backfill cleanup).
+- `AGENTS.md` contains detailed design guidelines, domain rules, technical gotchas, and visual inventory for collaborating agents.
 
-The live app reads the current year and its attendance from Cloudflare D1. Gatherings record a category, game when the category is Video Games, and a location. Gathering edits, removals, year starts, and beer payments are written to D1 and reload from the server.
+## Features
 
-The Board includes a manual Copy weekly recap control. It formats the latest completed gathering as a compact Discord message with the fixed attendance mug, absent-member list, saved event details, and the public site link. It uses the browser clipboard only and shows the exact message in a selectable field if clipboard access fails.
-
-History has a separate, read-only Discord records view for 68 gatherings from September 2024 through April 2026, plus the opening tally and follow-up notes. Attendance is reconstructed from consecutive strike snapshots where possible; each record also keeps the original strike and beer markers. Dates inferred from weekly updates and attendance that cannot be established are labeled. These records live in closed imported years and do not change the current tracker's attendance, strikes, or beer totals.
-
-Anyone with the public Pages URL can view and edit the tracker. It has no sign-in gate.
+- **Public reads, PIN-protected writes:** Anyone with the URL can browse all views. Recording, editing, deleting, settling beers, or starting a new year requires unlocking with the shared `EDIT_PIN` secret (stored as a Cloudflare Pages secret and validated via signed HTTP-only cookies).
+- **Board (Overview & Trends):** Live strike-glass shelf, full-history attendance tile matrix, and a Trends suite featuring Weekly Rhythm, multi-line attendance trends with hover/touch date scrubbing, 12-month vertical turnout, Category × Member grid, Sun vs. Mon head-to-head, Studio vs. Away dumbbell, Locations, Games, Disc Golf, Co-Attendance, and Typical Headcount.
+- **Members:** Curved pie-slice attendance hero ring, streak strip, running attendance sparkline, Most Often With wingmen, interactive monochrome Category donut, Games, Disc Golf, Locations, Sun vs. Mon summary, and personal gathering log.
+- **History & Multi-Activity Logging:** Unified year-scoped (or All Time) timeline with member filters, up to 4 activities per night, Course-only Disc Golf logging, recency-sorted dropdowns, and Discord recap sharing.
 
 ## Cloudflare Pages setup
 
-The project is a static site with Pages Functions. It has no framework build step or dependencies, so the Pages build command is blank and the output directory is the repository root. Bind the D1 database to the Pages Function using the binding name `DB`. Apply `migrations/0002_event_details_and_years.sql` once to add game and location fields and rename the current season to its year. Apply `migrations/0003_discord_history.sql` once to insert the parsed Discord records into separate closed imported years.
+The project has no framework build step or npm dependencies: Pages serves the repository root directly (`build_command` blank / `exit 0`). Bind the D1 database as `DB`, configure `EDIT_PIN` as a secret in Pages settings, and apply migrations `0001`–`0008` in order.
 
-## Checks
+## Checks & Build
 
-Run the focused D1 API checks with Node.js 24 or newer:
+Run all D1 API and UI/recap tests with Node.js 24 or newer:
 
 ```sh
-node --test scripts/d1-api.test.mjs
+node --test scripts/d1-api.test.mjs scripts/share-recap.test.mjs
 ```
 
-### Static page generation
+After editing `src/template.html`, `src/app.css`, or `src/app/*.js`, rebuild the directly served page before committing:
 
-After editing `src/template.html`, `src/app.css`, or `src/app/*.js`, run `node scripts/build-site.mjs` and include the updated `index.html` and generated `assets/` files in the commit. Cloudflare still serves the repository root without a build command. The browser receives the assembled page, versioned local runtime/fonts/CSS, and starts loading live attendance immediately. Keep old hashed assets available for existing tabs.
-
-Startup uses one combined runtime script and inline CSS. `/api/state?scope=live` returns non-imported years without the Discord archive; the complete archive loads after the first live update. A local saved view is marked as updating and cannot be shared or edited until live attendance refreshes. Static routes bypass Pages Functions through `_routes.json`. HTML has a 60-second browser cache; hashed assets remain immutable.
+```sh
+node scripts/build-site.mjs
+```
 
 ### Approved Discord share format
 
-The bubbly pub-sketch mug is the approved share design. Preserve its three-line bubbly head, wavy rim, rounded handle, and heavy base. It has five fixed name rows with a nine-character interior, filled alphabetically from the bottom. Keep the whole drawing and attendance count in one Discord code block. Weekly and History recaps use the same renderer. Change the artwork only when explicitly requested.
-
-Shared recap URLs are wrapped as `<https://brotime719.com/>` to suppress Discord link previews while keeping the URL clickable.
+The bubbly pub-sketch mug is the approved share design. Preserve its three-line bubbly head, wavy rim, rounded handle, and heavy base. It has five fixed name rows with a nine-character interior, filled alphabetically from the bottom. Keep the whole drawing and attendance count in one Discord code block. Weekly and History recaps use the same renderer, and shared URLs stay wrapped as `<https://brotime719.com/>` to suppress Discord link previews.
