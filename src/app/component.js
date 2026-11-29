@@ -281,6 +281,58 @@ class Component extends DCLogic {
     window.addEventListener('mousemove', this._onDragMove);
     window.addEventListener('mouseup', this._onDragUp);
     document.addEventListener('click', this._onDragClick, true);
+
+    /* Unobtrusive hover / touch date scrubber on the multi-line chart */
+    let activePlot = null;
+    const hideScrub = () => {
+      const scrubs = document.querySelectorAll('[data-race-scrub].on');
+      scrubs.forEach((el) => el.classList.remove('on'));
+    };
+    const updateScrub = (plot, clientX) => {
+      const raw = plot.getAttribute('data-race-dates') || '';
+      const dates = raw ? raw.split('|') : [];
+      if (dates.length < 2) return;
+      const rect = plot.getBoundingClientRect();
+      if (!rect.width) return;
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const idx = Math.round(ratio * (dates.length - 1));
+      const pct = (idx / (dates.length - 1)) * 100;
+      const scrub = plot.querySelector('[data-race-scrub]');
+      const tag = plot.querySelector('[data-race-tag]');
+      if (!scrub || !tag) return;
+      scrub.style.left = pct.toFixed(2) + '%';
+      scrub.classList.toggle('align-l', pct < 16);
+      scrub.classList.toggle('align-r', pct > 84);
+      tag.textContent = dates[idx];
+      scrub.classList.add('on');
+    };
+    this._onRaceMove = (e) => {
+      const plot = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-race-plot]') : null;
+      if (plot) {
+        activePlot = plot;
+        updateScrub(plot, e.clientX);
+      } else if (activePlot && e.pointerType === 'mouse') {
+        activePlot = null;
+        hideScrub();
+      }
+    };
+    this._onRaceDown = (e) => {
+      const plot = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-race-plot]') : null;
+      if (plot) {
+        activePlot = plot;
+        updateScrub(plot, e.clientX);
+      } else {
+        activePlot = null;
+        hideScrub();
+      }
+    };
+    this._onRaceLeave = () => {
+      activePlot = null;
+      hideScrub();
+    };
+    document.addEventListener('pointermove', this._onRaceMove);
+    document.addEventListener('pointerdown', this._onRaceDown);
+    document.addEventListener('mouseleave', this._onRaceLeave);
     const snap = () => snapshotOf(buildContext(this.state));
     this._api = {
       actions: Object.keys(ACTIONS).concat(['copyWeeklyRecap', 'selectShareFallback', 'openPinModal', 'closePinModal', 'submitPin', 'lockEditing']),
@@ -458,6 +510,9 @@ class Component extends DCLogic {
     if (this._onDragMove) window.removeEventListener('mousemove', this._onDragMove);
     if (this._onDragUp) window.removeEventListener('mouseup', this._onDragUp);
     if (this._onDragClick) document.removeEventListener('click', this._onDragClick, true);
+    if (this._onRaceMove) document.removeEventListener('pointermove', this._onRaceMove);
+    if (this._onRaceDown) document.removeEventListener('pointerdown', this._onRaceDown);
+    if (this._onRaceLeave) document.removeEventListener('mouseleave', this._onRaceLeave);
     if (this._toastTimer) clearTimeout(this._toastTimer);
     if (this._shareTimer) clearTimeout(this._shareTimer);
     if (this._archiveTimer) clearTimeout(this._archiveTimer);

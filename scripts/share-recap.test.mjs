@@ -403,9 +403,10 @@ test('Year switcher supports historical years with John, All Time with alumni to
   assert.equal(board.trends.contrib.years[0].cells.length, 53);
   assert.ok(board.trends.contrib.years[1].cells.some(c => c.hasEvent && c.cls === 'full'));
 
-  // Season Race plots 5 active members by default and supports spotlighting
+  // Season Race plots 5 active members by default, exposes dates for scrubbing, and supports spotlighting
   assert.equal(board.trends.race.hasRace, true);
   assert.equal(board.trends.race.series.length, 5);
+  assert.equal(board.trends.race.datesAttr.split('|').length, 3);
   state.raceFocus = 'a';
   const focusedBoard = context.SelectorsForTest.board(context.buildContext(state), () => () => {});
   assert.equal(focusedBoard.trends.race.series.find(s => s.id === 'a').cls, 'focus');

@@ -357,7 +357,7 @@ function buildContribMatrix(rows, todayIso, bind) {
 function buildSeasonRace(ctx, bind) {
   const rows = ctx.C.rows;
   if (rows.length < 2 || !ctx.mem.length) {
-    return { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], startLabel: '', endLabel: '', hasFocus: false };
+    return { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false };
   }
   const focus = ctx.S.raceFocus || null;
   const W = 360;
@@ -396,7 +396,7 @@ function buildSeasonRace(ctx, bind) {
   });
 
   if (!rawSeries.length) {
-    return { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], startLabel: '', endLabel: '', hasFocus: false };
+    return { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false };
   }
 
   ctx.C.groupSeries.forEach((v) => { if (v < minVal) minVal = v; });
@@ -466,6 +466,7 @@ function buildSeasonRace(ctx, bind) {
     ends,
     ticks,
     hasFocus: !!focus,
+    datesAttr: rows.map((r) => fmtDate(r.s.date).when).join('|'),
     startLabel: fmtDate(rows[0].s.date).shortMonth,
     endLabel: fmtDate(rows[rows.length - 1].s.date).shortMonth
   };
@@ -717,7 +718,7 @@ const SELECTORS = {
     }));
     const trends = boardMode === 'trends'
       ? buildGroupTrends(ctx, bind)
-      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], startLabel: '', endLabel: '', hasFocus: false }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
+      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
     return {
       boardModes: [
         { key: 'overview', label: 'Overview', cls: boardMode === 'overview' ? 'on' : '', on: boardMode === 'overview', pick: bind('setBoardMode', { mode: 'overview' }) },

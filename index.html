@@ -645,7 +645,13 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 /* ---------- trends: season race multi-line sparklines ---------- */
 .race-wrap{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:10px;align-items:stretch}
 .race-stage{display:flex;flex-direction:column;gap:8px;min-width:0}
-.race-plot{position:relative;height:186px;background:rgba(0,0,0,.16);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.race-plot{position:relative;height:186px;background:rgba(0,0,0,.16);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;touch-action:pan-y;cursor:crosshair}
+.race-scrub{position:absolute;top:0;bottom:0;z-index:6;pointer-events:none;opacity:0;transition:opacity .12s var(--ease)}
+.race-scrub.on{opacity:1}
+.race-scrub-line{position:absolute;top:0;bottom:0;left:0;width:1px;background:rgba(244,238,225,.42)}
+.race-scrub-tag{position:absolute;top:6px;left:0;transform:translateX(-50%);padding:2px 7px;border-radius:6px;background:rgba(15,13,11,.88);border:1px solid var(--line-2);color:var(--tx);font:700 12px/1.1 var(--f-disp);letter-spacing:.04em;white-space:nowrap}
+.race-scrub.align-l .race-scrub-tag{left:4px;transform:none}
+.race-scrub.align-r .race-scrub-tag{left:auto;right:4px;transform:none}
 .race-svg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .race-bg .rgrid{stroke:var(--line)}
 .race-bg .ravg{fill:none;stroke:var(--mu);stroke-width:1.5;stroke-dasharray:5 5;opacity:.55}
@@ -974,10 +980,9 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 
             <sc-if value="{{trends.race.hasRace}}" hint-placeholder-val="{{ false }}">
               <div class="panel span-2 race-panel">
-                <h3 class="panel-hd">Season Race</h3>
                 <div class="race-wrap">
                   <div class="race-stage">
-                    <div class="race-plot">
+                    <div class="race-plot" data-race-plot data-race-dates="{{trends.race.datesAttr}}">
                       <svg class="race-svg race-bg" sc-camel-view-box="0 0 360 120" sc-camel-preserve-aspect-ratio="none" aria-hidden="true">
                         <line class="rgrid" x1="0" y1="8" x2="360" y2="8" stroke-width="1" vector-effect="non-scaling-stroke"></line>
                         <line class="rgrid" x1="0" y1="60" x2="360" y2="60" stroke-width="1" vector-effect="non-scaling-stroke"></line>
@@ -993,6 +998,10 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
                         <sc-for list="{{trends.race.ticks}}" as="t" hint-placeholder-count="3">
                           <span class="race-tick num" style="top: {{t.top}}%">{{t.label}}</span>
                         </sc-for>
+                      </div>
+                      <div class="race-scrub" data-race-scrub aria-hidden="true">
+                        <span class="race-scrub-line"></span>
+                        <span class="race-scrub-tag num" data-race-tag></span>
                       </div>
                     </div>
                     <div class="race-foot" aria-hidden="true">
@@ -2635,7 +2644,7 @@ function buildContribMatrix(rows, todayIso, bind) {
 function buildSeasonRace(ctx, bind) {
   const rows = ctx.C.rows;
   if (rows.length < 2 || !ctx.mem.length) {
-    return { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], startLabel: '', endLabel: '', hasFocus: false };
+    return { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false };
   }
   const focus = ctx.S.raceFocus || null;
   const W = 360;
@@ -2674,7 +2683,7 @@ function buildSeasonRace(ctx, bind) {
   });
 
   if (!rawSeries.length) {
-    return { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], startLabel: '', endLabel: '', hasFocus: false };
+    return { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false };
   }
 
   ctx.C.groupSeries.forEach((v) => { if (v < minVal) minVal = v; });
@@ -2744,6 +2753,7 @@ function buildSeasonRace(ctx, bind) {
     ends,
     ticks,
     hasFocus: !!focus,
+    datesAttr: rows.map((r) => fmtDate(r.s.date).when).join('|'),
     startLabel: fmtDate(rows[0].s.date).shortMonth,
     endLabel: fmtDate(rows[rows.length - 1].s.date).shortMonth
   };
@@ -2995,7 +3005,7 @@ const SELECTORS = {
     }));
     const trends = boardMode === 'trends'
       ? buildGroupTrends(ctx, bind)
-      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], startLabel: '', endLabel: '', hasFocus: false }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
+      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
     return {
       boardModes: [
         { key: 'overview', label: 'Overview', cls: boardMode === 'overview' ? 'on' : '', on: boardMode === 'overview', pick: bind('setBoardMode', { mode: 'overview' }) },
@@ -3572,6 +3582,58 @@ class Component extends DCLogic {
     window.addEventListener('mousemove', this._onDragMove);
     window.addEventListener('mouseup', this._onDragUp);
     document.addEventListener('click', this._onDragClick, true);
+
+    /* Unobtrusive hover / touch date scrubber on the multi-line chart */
+    let activePlot = null;
+    const hideScrub = () => {
+      const scrubs = document.querySelectorAll('[data-race-scrub].on');
+      scrubs.forEach((el) => el.classList.remove('on'));
+    };
+    const updateScrub = (plot, clientX) => {
+      const raw = plot.getAttribute('data-race-dates') || '';
+      const dates = raw ? raw.split('|') : [];
+      if (dates.length < 2) return;
+      const rect = plot.getBoundingClientRect();
+      if (!rect.width) return;
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const idx = Math.round(ratio * (dates.length - 1));
+      const pct = (idx / (dates.length - 1)) * 100;
+      const scrub = plot.querySelector('[data-race-scrub]');
+      const tag = plot.querySelector('[data-race-tag]');
+      if (!scrub || !tag) return;
+      scrub.style.left = pct.toFixed(2) + '%';
+      scrub.classList.toggle('align-l', pct < 16);
+      scrub.classList.toggle('align-r', pct > 84);
+      tag.textContent = dates[idx];
+      scrub.classList.add('on');
+    };
+    this._onRaceMove = (e) => {
+      const plot = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-race-plot]') : null;
+      if (plot) {
+        activePlot = plot;
+        updateScrub(plot, e.clientX);
+      } else if (activePlot && e.pointerType === 'mouse') {
+        activePlot = null;
+        hideScrub();
+      }
+    };
+    this._onRaceDown = (e) => {
+      const plot = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-race-plot]') : null;
+      if (plot) {
+        activePlot = plot;
+        updateScrub(plot, e.clientX);
+      } else {
+        activePlot = null;
+        hideScrub();
+      }
+    };
+    this._onRaceLeave = () => {
+      activePlot = null;
+      hideScrub();
+    };
+    document.addEventListener('pointermove', this._onRaceMove);
+    document.addEventListener('pointerdown', this._onRaceDown);
+    document.addEventListener('mouseleave', this._onRaceLeave);
     const snap = () => snapshotOf(buildContext(this.state));
     this._api = {
       actions: Object.keys(ACTIONS).concat(['copyWeeklyRecap', 'selectShareFallback', 'openPinModal', 'closePinModal', 'submitPin', 'lockEditing']),
@@ -3749,6 +3811,9 @@ class Component extends DCLogic {
     if (this._onDragMove) window.removeEventListener('mousemove', this._onDragMove);
     if (this._onDragUp) window.removeEventListener('mouseup', this._onDragUp);
     if (this._onDragClick) document.removeEventListener('click', this._onDragClick, true);
+    if (this._onRaceMove) document.removeEventListener('pointermove', this._onRaceMove);
+    if (this._onRaceDown) document.removeEventListener('pointerdown', this._onRaceDown);
+    if (this._onRaceLeave) document.removeEventListener('mouseleave', this._onRaceLeave);
     if (this._toastTimer) clearTimeout(this._toastTimer);
     if (this._shareTimer) clearTimeout(this._shareTimer);
     if (this._archiveTimer) clearTimeout(this._archiveTimer);

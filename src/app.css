@@ -632,7 +632,13 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 /* ---------- trends: season race multi-line sparklines ---------- */
 .race-wrap{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:10px;align-items:stretch}
 .race-stage{display:flex;flex-direction:column;gap:8px;min-width:0}
-.race-plot{position:relative;height:186px;background:rgba(0,0,0,.16);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.race-plot{position:relative;height:186px;background:rgba(0,0,0,.16);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;touch-action:pan-y;cursor:crosshair}
+.race-scrub{position:absolute;top:0;bottom:0;z-index:6;pointer-events:none;opacity:0;transition:opacity .12s var(--ease)}
+.race-scrub.on{opacity:1}
+.race-scrub-line{position:absolute;top:0;bottom:0;left:0;width:1px;background:rgba(244,238,225,.42)}
+.race-scrub-tag{position:absolute;top:6px;left:0;transform:translateX(-50%);padding:2px 7px;border-radius:6px;background:rgba(15,13,11,.88);border:1px solid var(--line-2);color:var(--tx);font:700 12px/1.1 var(--f-disp);letter-spacing:.04em;white-space:nowrap}
+.race-scrub.align-l .race-scrub-tag{left:4px;transform:none}
+.race-scrub.align-r .race-scrub-tag{left:auto;right:4px;transform:none}
 .race-svg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .race-bg .rgrid{stroke:var(--line)}
 .race-bg .ravg{fill:none;stroke:var(--mu);stroke-width:1.5;stroke-dasharray:5 5;opacity:.55}

@@ -281,10 +281,9 @@
 
             <sc-if value="{{trends.race.hasRace}}" hint-placeholder-val="{{ false }}">
               <div class="panel span-2 race-panel">
-                <h3 class="panel-hd">Season Race</h3>
                 <div class="race-wrap">
                   <div class="race-stage">
-                    <div class="race-plot">
+                    <div class="race-plot" data-race-plot data-race-dates="{{trends.race.datesAttr}}">
                       <svg class="race-svg race-bg" sc-camel-view-box="0 0 360 120" sc-camel-preserve-aspect-ratio="none" aria-hidden="true">
                         <line class="rgrid" x1="0" y1="8" x2="360" y2="8" stroke-width="1" vector-effect="non-scaling-stroke"></line>
                         <line class="rgrid" x1="0" y1="60" x2="360" y2="60" stroke-width="1" vector-effect="non-scaling-stroke"></line>
@@ -300,6 +299,10 @@
                         <sc-for list="{{trends.race.ticks}}" as="t" hint-placeholder-count="3">
                           <span class="race-tick num" style="top: {{t.top}}%">{{t.label}}</span>
                         </sc-for>
+                      </div>
+                      <div class="race-scrub" data-race-scrub aria-hidden="true">
+                        <span class="race-scrub-line"></span>
+                        <span class="race-scrub-tag num" data-race-tag></span>
                       </div>
                     </div>
                     <div class="race-foot" aria-hidden="true">
