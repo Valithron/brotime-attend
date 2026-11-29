@@ -364,12 +364,38 @@
                 </sc-for>
               </div>
             </sc-if>
-            <sc-if value="{{trends.hasWeekdays}}" hint-placeholder-val="{{ false }}">
-              <div class="panel bars">
-                <h3 class="panel-hd">Turnout by Day of Week</h3>
-                <sc-for list="{{trends.weekdays}}" as="a" hint-placeholder-count="2">
-                  <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
-                </sc-for>
+            <sc-if value="{{trends.sunMon.hasSunMon}}" hint-placeholder-val="{{ false }}">
+              <div class="panel sunmon-panel">
+                <div class="sunmon-head">
+                  <div class="sunmon-side sun" aria-label="{{trends.sunMon.sun.aria}}">
+                    <span class="sunmon-day">Sun</span>
+                    <span class="sunmon-pct num">{{trends.sunMon.sun.pctText}}</span>
+                    <span class="sunmon-sub">{{trends.sunMon.sun.sub}}</span>
+                  </div>
+                  <span class="sunmon-vs" aria-hidden="true">vs</span>
+                  <div class="sunmon-side mon" aria-label="{{trends.sunMon.mon.aria}}">
+                    <span class="sunmon-day">Mon</span>
+                    <span class="sunmon-pct num">{{trends.sunMon.mon.pctText}}</span>
+                    <span class="sunmon-sub">{{trends.sunMon.mon.sub}}</span>
+                  </div>
+                </div>
+                <sc-if value="{{trends.sunMon.hasSplit}}" hint-placeholder-val="{{ false }}">
+                  <div class="sunmon-rows" role="group" aria-label="Sunday versus Monday preference by member">
+                    <sc-for list="{{trends.sunMon.members}}" as="m" hint-placeholder-count="5">
+                      <div class="sunmon-row {{m.side}}" title="{{m.tip}}" aria-label="{{m.tip}}">
+                        <span class="sunmon-nm">{{m.name}}</span>
+                        <div class="sunmon-track" aria-hidden="true">
+                          <span class="sunmon-half left"><span class="sunmon-bar sun" style="width: {{m.leftW}}"></span></span>
+                          <span class="sunmon-spine">
+                            <sc-if value="{{m.isTie}}" hint-placeholder-val="{{ false }}"><span class="sunmon-tie"></span></sc-if>
+                          </span>
+                          <span class="sunmon-half right"><span class="sunmon-bar mon" style="width: {{m.rightW}}"></span></span>
+                        </div>
+                        <span class="sunmon-delta num">{{m.deltaText}}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                </sc-if>
               </div>
             </sc-if>
             <sc-if value="{{trends.hasGames}}" hint-placeholder-val="{{ false }}">

@@ -679,6 +679,34 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 .vcol-lbl{height:20px;margin-top:8px;color:var(--mu);font:700 12px/1 var(--f-body);text-transform:uppercase;letter-spacing:.05em}
 .vcol-letter{display:none}
 
+/* ---------- trends: Sunday vs Monday head-to-head ---------- */
+.sunmon-panel{display:flex;flex-direction:column;gap:18px;justify-content:center}
+.sunmon-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.sunmon-side{display:flex;flex-direction:column;gap:3px}
+.sunmon-side.mon{align-items:flex-end;text-align:right}
+.sunmon-day{font:700 12px/1 var(--f-body);text-transform:uppercase;letter-spacing:.1em;color:var(--mu)}
+.sunmon-pct{font:700 40px/.95 var(--f-disp);letter-spacing:.02em}
+.sunmon-side.sun .sunmon-pct{color:var(--tx)}
+.sunmon-side.mon .sunmon-pct{color:var(--am)}
+.sunmon-sub{font-size:13px;color:var(--mu)}
+.sunmon-vs{font:700 13px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.1em;color:var(--faint)}
+.sunmon-rows{display:flex;flex-direction:column;gap:12px}
+.sunmon-row{display:grid;grid-template-columns:76px minmax(0,1fr) 44px;align-items:center;gap:10px;min-height:24px}
+.sunmon-nm{font-weight:600;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sunmon-track{display:grid;grid-template-columns:minmax(0,1fr) 2px minmax(0,1fr);align-items:center;height:14px}
+.sunmon-half{display:flex;align-items:center;height:10px;background:rgba(244,238,225,.05);overflow:hidden}
+.sunmon-half.left{justify-content:flex-end;border-radius:99px 0 0 99px}
+.sunmon-half.right{justify-content:flex-start;border-radius:0 99px 99px 0}
+.sunmon-bar{display:block;height:100%;transition:width .35s var(--ease)}
+.sunmon-bar.sun{background:var(--tx);border-radius:99px 0 0 99px}
+.sunmon-bar.mon{background:var(--am);border-radius:0 99px 99px 0}
+.sunmon-spine{position:relative;width:2px;height:18px;background:var(--line-2);border-radius:2px}
+.sunmon-tie{position:absolute;left:50%;top:50%;width:8px;height:8px;border-radius:50%;background:var(--mu);transform:translate(-50%,-50%)}
+.sunmon-delta{text-align:right;font:700 17px/1 var(--f-disp)}
+.sunmon-row.sun .sunmon-delta{color:var(--tx)}
+.sunmon-row.mon .sunmon-delta{color:var(--am)}
+.sunmon-row.tie .sunmon-delta{color:var(--mu)}
+
 @media (max-width:860px){
   .trends-grid{grid-template-columns:minmax(0,1fr)}
   .trends-grid .span-2{grid-column:auto}

@@ -421,6 +421,14 @@ test('Year switcher supports historical years with John, All Time with alumni to
   assert.equal(board.trends.months[9].cls, 'full');
   assert.equal(board.trends.months[0].hasData, false);
 
+  // Sunday vs Monday Head-to-Head computes both day totals and per-member preference sweep
+  assert.equal(board.trends.sunMon.hasSunMon, true);
+  assert.equal(board.trends.sunMon.hasSplit, true);
+  assert.equal(board.trends.sunMon.sun.sub, '2 nights');
+  assert.equal(board.trends.sunMon.mon.sub, '1 night');
+  assert.equal(board.trends.sunMon.members.find(m => m.id === 'n').side, 'mon');
+  assert.equal(board.trends.sunMon.members.find(m => m.id === 'a').side, 'tie');
+
   state.showAlumni = true;
   ctx = context.buildContext(state);
   assert.equal(ctx.mem.length, 6);

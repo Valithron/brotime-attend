@@ -692,6 +692,34 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 .vcol-lbl{height:20px;margin-top:8px;color:var(--mu);font:700 12px/1 var(--f-body);text-transform:uppercase;letter-spacing:.05em}
 .vcol-letter{display:none}
 
+/* ---------- trends: Sunday vs Monday head-to-head ---------- */
+.sunmon-panel{display:flex;flex-direction:column;gap:18px;justify-content:center}
+.sunmon-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.sunmon-side{display:flex;flex-direction:column;gap:3px}
+.sunmon-side.mon{align-items:flex-end;text-align:right}
+.sunmon-day{font:700 12px/1 var(--f-body);text-transform:uppercase;letter-spacing:.1em;color:var(--mu)}
+.sunmon-pct{font:700 40px/.95 var(--f-disp);letter-spacing:.02em}
+.sunmon-side.sun .sunmon-pct{color:var(--tx)}
+.sunmon-side.mon .sunmon-pct{color:var(--am)}
+.sunmon-sub{font-size:13px;color:var(--mu)}
+.sunmon-vs{font:700 13px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.1em;color:var(--faint)}
+.sunmon-rows{display:flex;flex-direction:column;gap:12px}
+.sunmon-row{display:grid;grid-template-columns:76px minmax(0,1fr) 44px;align-items:center;gap:10px;min-height:24px}
+.sunmon-nm{font-weight:600;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sunmon-track{display:grid;grid-template-columns:minmax(0,1fr) 2px minmax(0,1fr);align-items:center;height:14px}
+.sunmon-half{display:flex;align-items:center;height:10px;background:rgba(244,238,225,.05);overflow:hidden}
+.sunmon-half.left{justify-content:flex-end;border-radius:99px 0 0 99px}
+.sunmon-half.right{justify-content:flex-start;border-radius:0 99px 99px 0}
+.sunmon-bar{display:block;height:100%;transition:width .35s var(--ease)}
+.sunmon-bar.sun{background:var(--tx);border-radius:99px 0 0 99px}
+.sunmon-bar.mon{background:var(--am);border-radius:0 99px 99px 0}
+.sunmon-spine{position:relative;width:2px;height:18px;background:var(--line-2);border-radius:2px}
+.sunmon-tie{position:absolute;left:50%;top:50%;width:8px;height:8px;border-radius:50%;background:var(--mu);transform:translate(-50%,-50%)}
+.sunmon-delta{text-align:right;font:700 17px/1 var(--f-disp)}
+.sunmon-row.sun .sunmon-delta{color:var(--tx)}
+.sunmon-row.mon .sunmon-delta{color:var(--am)}
+.sunmon-row.tie .sunmon-delta{color:var(--mu)}
+
 @media (max-width:860px){
   .trends-grid{grid-template-columns:minmax(0,1fr)}
   .trends-grid .span-2{grid-column:auto}
@@ -1063,12 +1091,38 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
                 </sc-for>
               </div>
             </sc-if>
-            <sc-if value="{{trends.hasWeekdays}}" hint-placeholder-val="{{ false }}">
-              <div class="panel bars">
-                <h3 class="panel-hd">Turnout by Day of Week</h3>
-                <sc-for list="{{trends.weekdays}}" as="a" hint-placeholder-count="2">
-                  <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
-                </sc-for>
+            <sc-if value="{{trends.sunMon.hasSunMon}}" hint-placeholder-val="{{ false }}">
+              <div class="panel sunmon-panel">
+                <div class="sunmon-head">
+                  <div class="sunmon-side sun" aria-label="{{trends.sunMon.sun.aria}}">
+                    <span class="sunmon-day">Sun</span>
+                    <span class="sunmon-pct num">{{trends.sunMon.sun.pctText}}</span>
+                    <span class="sunmon-sub">{{trends.sunMon.sun.sub}}</span>
+                  </div>
+                  <span class="sunmon-vs" aria-hidden="true">vs</span>
+                  <div class="sunmon-side mon" aria-label="{{trends.sunMon.mon.aria}}">
+                    <span class="sunmon-day">Mon</span>
+                    <span class="sunmon-pct num">{{trends.sunMon.mon.pctText}}</span>
+                    <span class="sunmon-sub">{{trends.sunMon.mon.sub}}</span>
+                  </div>
+                </div>
+                <sc-if value="{{trends.sunMon.hasSplit}}" hint-placeholder-val="{{ false }}">
+                  <div class="sunmon-rows" role="group" aria-label="Sunday versus Monday preference by member">
+                    <sc-for list="{{trends.sunMon.members}}" as="m" hint-placeholder-count="5">
+                      <div class="sunmon-row {{m.side}}" title="{{m.tip}}" aria-label="{{m.tip}}">
+                        <span class="sunmon-nm">{{m.name}}</span>
+                        <div class="sunmon-track" aria-hidden="true">
+                          <span class="sunmon-half left"><span class="sunmon-bar sun" style="width: {{m.leftW}}"></span></span>
+                          <span class="sunmon-spine">
+                            <sc-if value="{{m.isTie}}" hint-placeholder-val="{{ false }}"><span class="sunmon-tie"></span></sc-if>
+                          </span>
+                          <span class="sunmon-half right"><span class="sunmon-bar mon" style="width: {{m.rightW}}"></span></span>
+                        </div>
+                        <span class="sunmon-delta num">{{m.deltaText}}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                </sc-if>
               </div>
             </sc-if>
             <sc-if value="{{trends.hasGames}}" hint-placeholder-val="{{ false }}">
@@ -2759,6 +2813,77 @@ function buildSeasonRace(ctx, bind) {
   };
 }
 
+function buildSunMon(ctx) {
+  const rows = ctx.C.rows;
+  const sun = { p: 0, k: 0, n: 0, full: 0 };
+  const mon = { p: 0, k: 0, n: 0, full: 0 };
+  rows.forEach((r) => {
+    if (!r.known) return;
+    const wd = weekdayOf(r.s.date);
+    const bucket = wd === 'Sunday' ? sun : (wd === 'Monday' ? mon : null);
+    if (!bucket) return;
+    bucket.p += r.present;
+    bucket.k += r.known;
+    bucket.n++;
+    if (r.present === r.known) bucket.full++;
+  });
+  if (!sun.n && !mon.n) {
+    return { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] };
+  }
+  const sunPct = sun.k ? Math.round(sun.p * 100 / sun.k) : null;
+  const monPct = mon.k ? Math.round(mon.p * 100 / mon.k) : null;
+  const hasSplit = sun.n > 0 && mon.n > 0;
+
+  let members = [];
+  if (hasSplit) {
+    const raw = ctx.mem.map((m) => {
+      const ms = m.byWeekday.Sunday || { p: 0, t: 0 };
+      const mm = m.byWeekday.Monday || { p: 0, t: 0 };
+      if (!ms.t || !mm.t) return null;
+      const sp = Math.round(ms.p * 100 / ms.t);
+      const mp = Math.round(mm.p * 100 / mm.t);
+      return { id: m.id, name: m.name, sp, mp, diff: mp - sp, ms, mm };
+    }).filter(Boolean);
+
+    const maxAbs = Math.max(16, ...raw.map((r) => Math.abs(r.diff)));
+    members = raw
+      .sort((a, b) => a.diff - b.diff || a.name.localeCompare(b.name))
+      .map((r) => {
+        const abs = Math.abs(r.diff);
+        const pctW = abs ? Math.max(8, Math.round((abs / maxAbs) * 100)) + '%' : '0%';
+        const side = r.diff < 0 ? 'sun' : (r.diff > 0 ? 'mon' : 'tie');
+        const deltaText = side === 'tie' ? '–' : '+' + abs + '%';
+        const pref = side === 'sun' ? ('+' + abs + '% Sunday') : (side === 'mon' ? ('+' + abs + '% Monday') : 'even');
+        return {
+          id: r.id,
+          name: r.name,
+          side,
+          isTie: side === 'tie',
+          leftW: side === 'sun' ? pctW : '0%',
+          rightW: side === 'mon' ? pctW : '0%',
+          deltaText,
+          tip: r.name + ': ' + r.sp + '% Sun (' + r.ms.p + '/' + r.ms.t + ') vs ' + r.mp + '% Mon (' + r.mm.p + '/' + r.mm.t + ') · ' + pref
+        };
+      });
+  }
+
+  return {
+    hasSunMon: true,
+    hasSplit: hasSplit && members.length > 0,
+    sun: {
+      pctText: sunPct == null ? '–' : sunPct + '%',
+      sub: plural(sun.n, 'night', 'nights'),
+      aria: 'Sunday: ' + (sunPct == null ? 'no gatherings' : sunPct + '% turnout across ' + plural(sun.n, 'night', 'nights'))
+    },
+    mon: {
+      pctText: monPct == null ? '–' : monPct + '%',
+      sub: plural(mon.n, 'night', 'nights'),
+      aria: 'Monday: ' + (monPct == null ? 'no gatherings' : monPct + '% turnout across ' + plural(mon.n, 'night', 'nights'))
+    },
+    members
+  };
+}
+
 function buildGroupTrends(ctx, bind) {
   const rows = ctx.C.rows;
   let totalPresent = 0;
@@ -2859,6 +2984,7 @@ function buildGroupTrends(ctx, bind) {
   const games = formatGroupBars(byGame, { minN: rows.length > 10 ? 2 : 1, maxItems: 12 });
   const locations = formatGroupBars(byLocation, { maxItems: 12 });
   const weekdays = formatGroupBars(byWeekday, { sortByWeekday: true });
+  const sunMon = buildSunMon(ctx);
   const contrib = buildContribMatrix(rows, ctx.S.today, bind);
   const race = buildSeasonRace(ctx, bind);
 
@@ -2871,6 +2997,7 @@ function buildGroupTrends(ctx, bind) {
     ],
     contrib,
     race,
+    sunMon,
     avgPct,
     avgLineBottom: avgPct + '%',
     avgLineLabel: avgPct + '% avg',
@@ -3005,7 +3132,7 @@ const SELECTORS = {
     }));
     const trends = boardMode === 'trends'
       ? buildGroupTrends(ctx, bind)
-      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
+      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, sunMon: { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
     return {
       boardModes: [
         { key: 'overview', label: 'Overview', cls: boardMode === 'overview' ? 'on' : '', on: boardMode === 'overview', pick: bind('setBoardMode', { mode: 'overview' }) },

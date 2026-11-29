@@ -472,6 +472,77 @@ function buildSeasonRace(ctx, bind) {
   };
 }
 
+function buildSunMon(ctx) {
+  const rows = ctx.C.rows;
+  const sun = { p: 0, k: 0, n: 0, full: 0 };
+  const mon = { p: 0, k: 0, n: 0, full: 0 };
+  rows.forEach((r) => {
+    if (!r.known) return;
+    const wd = weekdayOf(r.s.date);
+    const bucket = wd === 'Sunday' ? sun : (wd === 'Monday' ? mon : null);
+    if (!bucket) return;
+    bucket.p += r.present;
+    bucket.k += r.known;
+    bucket.n++;
+    if (r.present === r.known) bucket.full++;
+  });
+  if (!sun.n && !mon.n) {
+    return { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] };
+  }
+  const sunPct = sun.k ? Math.round(sun.p * 100 / sun.k) : null;
+  const monPct = mon.k ? Math.round(mon.p * 100 / mon.k) : null;
+  const hasSplit = sun.n > 0 && mon.n > 0;
+
+  let members = [];
+  if (hasSplit) {
+    const raw = ctx.mem.map((m) => {
+      const ms = m.byWeekday.Sunday || { p: 0, t: 0 };
+      const mm = m.byWeekday.Monday || { p: 0, t: 0 };
+      if (!ms.t || !mm.t) return null;
+      const sp = Math.round(ms.p * 100 / ms.t);
+      const mp = Math.round(mm.p * 100 / mm.t);
+      return { id: m.id, name: m.name, sp, mp, diff: mp - sp, ms, mm };
+    }).filter(Boolean);
+
+    const maxAbs = Math.max(16, ...raw.map((r) => Math.abs(r.diff)));
+    members = raw
+      .sort((a, b) => a.diff - b.diff || a.name.localeCompare(b.name))
+      .map((r) => {
+        const abs = Math.abs(r.diff);
+        const pctW = abs ? Math.max(8, Math.round((abs / maxAbs) * 100)) + '%' : '0%';
+        const side = r.diff < 0 ? 'sun' : (r.diff > 0 ? 'mon' : 'tie');
+        const deltaText = side === 'tie' ? '–' : '+' + abs + '%';
+        const pref = side === 'sun' ? ('+' + abs + '% Sunday') : (side === 'mon' ? ('+' + abs + '% Monday') : 'even');
+        return {
+          id: r.id,
+          name: r.name,
+          side,
+          isTie: side === 'tie',
+          leftW: side === 'sun' ? pctW : '0%',
+          rightW: side === 'mon' ? pctW : '0%',
+          deltaText,
+          tip: r.name + ': ' + r.sp + '% Sun (' + r.ms.p + '/' + r.ms.t + ') vs ' + r.mp + '% Mon (' + r.mm.p + '/' + r.mm.t + ') · ' + pref
+        };
+      });
+  }
+
+  return {
+    hasSunMon: true,
+    hasSplit: hasSplit && members.length > 0,
+    sun: {
+      pctText: sunPct == null ? '–' : sunPct + '%',
+      sub: plural(sun.n, 'night', 'nights'),
+      aria: 'Sunday: ' + (sunPct == null ? 'no gatherings' : sunPct + '% turnout across ' + plural(sun.n, 'night', 'nights'))
+    },
+    mon: {
+      pctText: monPct == null ? '–' : monPct + '%',
+      sub: plural(mon.n, 'night', 'nights'),
+      aria: 'Monday: ' + (monPct == null ? 'no gatherings' : monPct + '% turnout across ' + plural(mon.n, 'night', 'nights'))
+    },
+    members
+  };
+}
+
 function buildGroupTrends(ctx, bind) {
   const rows = ctx.C.rows;
   let totalPresent = 0;
@@ -572,6 +643,7 @@ function buildGroupTrends(ctx, bind) {
   const games = formatGroupBars(byGame, { minN: rows.length > 10 ? 2 : 1, maxItems: 12 });
   const locations = formatGroupBars(byLocation, { maxItems: 12 });
   const weekdays = formatGroupBars(byWeekday, { sortByWeekday: true });
+  const sunMon = buildSunMon(ctx);
   const contrib = buildContribMatrix(rows, ctx.S.today, bind);
   const race = buildSeasonRace(ctx, bind);
 
@@ -584,6 +656,7 @@ function buildGroupTrends(ctx, bind) {
     ],
     contrib,
     race,
+    sunMon,
     avgPct,
     avgLineBottom: avgPct + '%',
     avgLineLabel: avgPct + '% avg',
@@ -718,7 +791,7 @@ const SELECTORS = {
     }));
     const trends = boardMode === 'trends'
       ? buildGroupTrends(ctx, bind)
-      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
+      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, sunMon: { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
     return {
       boardModes: [
         { key: 'overview', label: 'Overview', cls: boardMode === 'overview' ? 'on' : '', on: boardMode === 'overview', pick: bind('setBoardMode', { mode: 'overview' }) },
