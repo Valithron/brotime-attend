@@ -276,21 +276,31 @@ test('dropdowns grow from cleaned history, separate disc golf courses from locat
     }
   ];
 
-  // Disc Golf hides regular Location dropdown and shows courses only
+  // Disc Golf hides regular Location dropdown and shows courses sorted by most recent first
   state.form.activity = 'Disc Golf';
   let view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
   assert.equal(view.showPrimaryLocation, false);
   assert.equal(view.detailLabel, 'Course');
-  assert.deepEqual(Array.from(view.detailOptions, item => item.name), ['Aviary', 'Cottonwood']);
+  assert.deepEqual(Array.from(view.detailOptions, item => item.name), ['Cottonwood', 'Aviary']);
 
-  // Regular Location dropdown includes Oliver Parents' House and excludes Disc Golf courses (Aviary/Cottonwood)
+  // Regular Location dropdown includes presets sorted by recency, excludes Disc Golf courses,
+  // and promotes custom venues only after 2+ visits
+  state.seasons[1].sessions.push(
+    session(5, '2025-11-01', { id: 90, activity: 'Billiards', game: 'Pool', location: 'One-Off Bar' }),
+    session(5, '2025-11-05', { id: 91, activity: 'Billiards', game: 'Pool', location: 'Repeat Bar' }),
+    session(5, '2025-11-12', { id: 92, activity: 'Billiards', game: 'Pool', location: 'Repeat Bar' })
+  );
   state.form.activity = 'Video Games';
   view = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
   assert.equal(view.showPrimaryLocation, true);
-  assert.ok(Array.from(view.locationOptions, item => item.name).includes("Oliver Parents' House"));
-  assert.ok(!Array.from(view.locationOptions, item => item.name).includes('Aviary'));
-  assert.ok(!Array.from(view.locationOptions, item => item.name).includes('Cottonwood'));
-  assert.deepEqual(Array.from(view.detailOptions, item => item.name), ['Battlefield 6', 'Wardogs']);
+  const locNames = Array.from(view.locationOptions, item => item.name);
+  assert.ok(locNames.includes("Oliver Parents' House"));
+  assert.ok(locNames.includes('Repeat Bar'));
+  assert.ok(!locNames.includes('One-Off Bar'));
+  assert.ok(!locNames.includes('Aviary'));
+  assert.ok(!locNames.includes('Cottonwood'));
+  assert.equal(locNames[0], 'Studio'); // Nov 1 2026 most recent
+  assert.deepEqual(Array.from(view.detailOptions, item => item.name), ['Wardogs', 'Battlefield 6']);
 
   // Disc Golf recap does not repeat course twice ("Disc Golf · Aviary", not "Aviary · Aviary")
   const discMsg = context.shareMessage(session(5, '2026-07-27', { activity: 'Disc Golf', game: 'Aviary', location: 'Aviary' }), state.seasons[0]);

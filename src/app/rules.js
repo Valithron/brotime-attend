@@ -226,8 +226,20 @@ function allSessionsOf(seasons) {
   return (seasons || []).flatMap((s) => s.sessions || []);
 }
 
+function allDatedActivityEntriesOf(seasons) {
+  return allSessionsOf(seasons).flatMap((event) =>
+    sessionActivities(event).map((entry) => ({ ...entry, date: String(event.date || ''), id: Number(event.id) || 0 }))
+  );
+}
+
 function allActivityEntriesOf(seasons) {
   return allSessionsOf(seasons).flatMap((event) => sessionActivities(event));
+}
+
+function sortByRecency(statsMap) {
+  return [...statsMap.values()]
+    .sort((a, b) => b.lastDate.localeCompare(a.lastDate) || (b.lastId - a.lastId) || (a.presetOrder - b.presetOrder) || a.name.localeCompare(b.name))
+    .map((item) => item.name);
 }
 
 function matchCanonicalOption(options, value) {
@@ -255,62 +267,75 @@ function liveActivitiesFor(seasons) {
 }
 
 function discGolfCoursesFor(seasons) {
-  const seen = new Set();
-  const out = [];
-  allActivityEntriesOf(seasons).forEach((entry) => {
+  const stats = new Map();
+  allDatedActivityEntriesOf(seasons).forEach((entry) => {
     if (!isDiscGolf(entry.activity)) return;
     const course = String(entry.game || entry.location || '').trim();
     if (!course || course.toLowerCase() === 'other') return;
     const key = course.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push(course);
+    const rec = stats.get(key) || { name: course, count: 0, lastDate: '', lastId: 0, presetOrder: 999 };
+    rec.count++;
+    if (entry.date > rec.lastDate || (entry.date === rec.lastDate && entry.id > rec.lastId)) {
+      rec.lastDate = entry.date;
+      rec.lastId = entry.id;
+    }
+    stats.set(key, rec);
   });
-  out.sort((a, b) => a.localeCompare(b));
-  return out;
+  return sortByRecency(stats);
 }
 
-function liveLocationsFor(seasons) {
-  const seen = new Set();
-  const presets = [];
-  LOCATION_OPTIONS.forEach((name) => {
+function allNonDiscLocationsMap(seasons) {
+  const stats = new Map();
+  LOCATION_OPTIONS.forEach((name, index) => {
     const clean = String(name || '').trim();
     if (!clean || clean === 'Other') return;
-    seen.add(clean.toLowerCase());
-    presets.push(clean);
+    stats.set(clean.toLowerCase(), { name: clean, preset: true, presetOrder: index, count: 0, lastDate: '', lastId: 0 });
   });
   const courseKeys = new Set(discGolfCoursesFor(seasons).map((c) => c.toLowerCase()));
-  const extras = [];
-  allActivityEntriesOf(seasons).forEach((entry) => {
+  allDatedActivityEntriesOf(seasons).forEach((entry) => {
     if (isDiscGolf(entry.activity)) return;
     const clean = String(entry.location || '').trim();
     if (!clean || clean.toLowerCase() === 'other' || courseKeys.has(clean.toLowerCase())) return;
     const key = clean.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
-    extras.push(clean);
+    const rec = stats.get(key) || { name: clean, preset: false, presetOrder: 999, count: 0, lastDate: '', lastId: 0 };
+    rec.count++;
+    if (entry.date > rec.lastDate || (entry.date === rec.lastDate && entry.id > rec.lastId)) {
+      rec.lastDate = entry.date;
+      rec.lastId = entry.id;
+    }
+    stats.set(key, rec);
   });
-  extras.sort((a, b) => a.localeCompare(b));
-  return [...presets, ...extras];
+  return stats;
+}
+
+function liveLocationsFor(seasons) {
+  const stats = allNonDiscLocationsMap(seasons);
+  const eligible = new Map();
+  stats.forEach((rec, key) => {
+    if (rec.preset || rec.count >= 2) eligible.set(key, rec);
+  });
+  return sortByRecency(eligible);
 }
 
 function liveDetailsFor(seasons, activity) {
   const activityKey = normalizeActivity(activity).toLowerCase();
   if (!activityKey || activityKey === 'mixed activities') return [];
   if (activityKey === 'disc golf') return discGolfCoursesFor(seasons);
-  const seen = new Set();
-  const out = [];
-  allActivityEntriesOf(seasons).forEach((entry) => {
+  const stats = new Map();
+  allDatedActivityEntriesOf(seasons).forEach((entry) => {
     if (normalizeActivity(entry.activity).toLowerCase() !== activityKey) return;
     const clean = normalizeGame(entry.game || '');
     if (!clean || clean.toLowerCase() === 'other') return;
     const key = clean.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push(clean);
+    const rec = stats.get(key) || { name: clean, count: 0, lastDate: '', lastId: 0, presetOrder: 999 };
+    rec.count++;
+    if (entry.date > rec.lastDate || (entry.date === rec.lastDate && entry.id > rec.lastId)) {
+      rec.lastDate = entry.date;
+      rec.lastId = entry.id;
+    }
+    stats.set(key, rec);
   });
-  out.sort((a, b) => a.localeCompare(b));
-  return out;
+  return sortByRecency(stats);
 }
 
 function detailMetaFor(activity) {
@@ -328,7 +353,9 @@ function selectedEntryLocation(entry, seasons) {
   if (isDiscGolf(entry.activity)) return selectedEntryGame(entry, seasons);
   const raw = entry.locationChoice === 'Other' ? entry.locationOther : entry.locationChoice;
   const clean = String(raw || '').trim();
-  return seasons ? matchCanonicalOption(liveLocationsFor(seasons), clean) : clean;
+  if (!seasons) return clean;
+  const known = [...allNonDiscLocationsMap(seasons).values()].map((r) => r.name);
+  return matchCanonicalOption(known, clean);
 }
 
 function selectedGame(form, seasons) {
