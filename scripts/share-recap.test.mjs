@@ -441,6 +441,9 @@ test('Year switcher supports historical years with John, All Time with alumni to
   assert.equal(board.trends.coAttend.rows.length, 5);
   assert.equal(board.trends.sizeHist.hasSizeHist, true);
   assert.ok(board.trends.sizeHist.buckets.some(b => b.size === '5' && b.count === '1'));
+  assert.equal(board.trends.studioAway.hasStudioAway, true);
+  assert.equal(board.trends.studioAway.rows.length, 5);
+  assert.equal(board.trends.studioAway.rows.find(r => r.id === 'a').studioText, '100%');
 
   state.showAlumni = true;
   ctx = context.buildContext(state);
@@ -450,13 +453,18 @@ test('Year switcher supports historical years with John, All Time with alumni to
   // John's line stops at his last known 2025 gathering (2 points, not 3)
   assert.equal(alumniBoard.trends.race.series.find(s => s.id === 'john').points.split(' ').length, 2);
 
-  // Member breakdown includes Category, Game, Location, and Day of Week
+  // Member breakdown includes Category, Game, Location, Day of Week, Radial Season Clock, and Most Often With
   state.memberId = 'n';
   const memberView = context.SelectorsForTest.member(ctx, () => () => {});
   assert.ok(memberView.mv.hasActs);
   assert.ok(memberView.mv.hasGames);
   assert.ok(memberView.mv.hasLocs);
   assert.ok(memberView.mv.hasDays);
+  assert.equal(memberView.mv.hasClock, true);
+  assert.ok(memberView.mv.clockStreak.startsWith('M'));
+  assert.ok(memberView.mv.clockMiss.startsWith('M'));
+  assert.equal(memberView.mv.hasWingmen, true);
+  assert.equal(memberView.mv.wingmen.length, 5);
 });
 
 test('Unrecorded is excluded from Category stats while Skipped stays visible and both stay off Record chips', () => {

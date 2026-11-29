@@ -452,6 +452,12 @@ button.mx-label:hover{color:var(--am-lt)}
 .ring svg{position:absolute;inset:0;width:100%;height:100%}
 .ring .track{fill:none;stroke:var(--s3);stroke-width:9}
 .ring .arc{fill:none;stroke:var(--am);stroke-width:9;stroke-linecap:round;transition:stroke-dasharray .7s var(--ease)}
+.clock-svg path{fill:none;stroke-linecap:round}
+.clock-noon{fill:var(--faint)}
+.clock-miss{stroke:var(--s3)}
+.clock-here{stroke:var(--tx)}
+.clock-streak{stroke:var(--am)}
+.clock-beer{stroke:var(--co)}
 .ring-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .ring-pct{font:700 36px/1 var(--f-disp);font-variant-numeric:tabular-nums}
 .ring-frac{font:700 16px var(--f-disp);color:var(--mu);letter-spacing:.04em}
@@ -725,6 +731,7 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 
 /* ---------- trends: Game / Course unit tile rows ---------- */
 .unit-rows{display:flex;flex-direction:column;gap:9px}
+.unit-rows.unit-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 28px}
 .unit-row{display:grid;grid-template-columns:minmax(108px,140px) minmax(0,1fr) 44px;align-items:center;gap:10px;min-height:24px}
 .unit-lbl{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx);font-size:14px}
 .unit-tiles{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
@@ -779,9 +786,49 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 .dhist-sz{font:700 16px/1 var(--f-disp);color:var(--mu);padding-top:6px;border-top:1px solid var(--line);width:100%;text-align:center}
 .dhist-col.full .dhist-sz{color:var(--am);border-color:rgba(232,155,60,.45)}
 
+/* ---------- trends: Studio vs Away Dumbbell ---------- */
+.db-panel{display:flex;flex-direction:column;gap:14px;justify-content:center}
+.db-hd{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.db-hd .panel-hd{margin:0}
+.db-key{display:flex;align-items:center;gap:12px;color:var(--mu);font:700 11px/1 var(--f-body);text-transform:uppercase;letter-spacing:.06em}
+.db-k{display:inline-flex;align-items:center;gap:5px}
+.db-dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.db-dot.away{border:2px solid var(--tx);background:var(--s1)}
+.db-dot.studio{background:var(--am)}
+.db-rows{display:flex;flex-direction:column;gap:13px}
+.db-row,.db-axis{display:grid;grid-template-columns:72px minmax(0,1fr) 74px;align-items:center;gap:10px}
+.db-nm{font-weight:600;color:var(--tx);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.db-track{position:relative;height:18px;margin:0 6px}
+.db-rail{position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line);transform:translateY(-50%)}
+.db-bridge{position:absolute;top:50%;height:3px;border-radius:99px;background:rgba(232,155,60,.55);transform:translateY(-50%)}
+.db-row.away .db-bridge{background:rgba(244,238,225,.5)}
+.db-pt{position:absolute;top:50%;width:11px;height:11px;border-radius:50%;transform:translate(-50%,-50%)}
+.db-pt.away{background:var(--s1);border:2px solid var(--tx);z-index:2}
+.db-pt.studio{background:var(--am);z-index:3}
+.db-vals{display:flex;align-items:baseline;justify-content:flex-end;gap:4px;font:700 15px/1 var(--f-disp);white-space:nowrap}
+.db-va{color:var(--mu)}
+.db-sep{color:var(--faint)}
+.db-vs{color:var(--am)}
+.db-row.away .db-va{color:var(--tx)}
+.db-ticks{position:relative;height:14px;margin:0 6px}
+.db-tick{position:absolute;top:0;transform:translateX(-50%);color:var(--faint);font:700 11px/1 var(--f-disp)}
+.db-tick:first-child{transform:none}
+.db-tick:last-child{transform:translateX(-100%)}
+
+/* ---------- member: Most Often With wingmen ---------- */
+.wing-panel{display:flex;flex-direction:column;gap:10px}
+.wing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
+.wing-card{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px;border-radius:var(--r);border:1px solid var(--line);background:var(--s2);transition:border-color .15s var(--ease),transform .15s var(--ease)}
+.wing-card:hover{border-color:var(--am);transform:translateY(-2px)}
+.wing-nm{font:700 14px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.06em;color:var(--mu)}
+.wing-pct{font:700 28px/1 var(--f-disp);color:var(--tx)}
+.wing-card.high .wing-pct{color:var(--am)}
+.wing-frac{font-size:12px;color:var(--mu)}
+
 @media (max-width:860px){
   .trends-grid{grid-template-columns:minmax(0,1fr)}
   .trends-grid .span-2{grid-column:auto}
+  .unit-rows.unit-two{grid-template-columns:minmax(0,1fr);gap:9px}
   .abar .l{flex:0 0 108px}
   .race-wrap{grid-template-columns:minmax(0,1fr) 114px;gap:6px}
   .race-end{padding:3px 4px;gap:5px;font-size:12px}
@@ -804,4 +851,6 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
   .dhist{gap:6px}
   .dhist-stack{grid-template-columns:repeat(3,8px);gap:2px}
   .dhist-sq{width:8px;height:8px}
+  .db-row,.db-axis{grid-template-columns:62px minmax(0,1fr) 64px;gap:6px}
+  .db-vals{font-size:13px}
 }

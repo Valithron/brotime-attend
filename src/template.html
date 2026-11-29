@@ -417,24 +417,6 @@
                 </sc-if>
               </div>
             </sc-if>
-            <sc-if value="{{trends.hasGameUnits}}" hint-placeholder-val="{{ false }}">
-              <div class="panel unit-panel">
-                <h3 class="panel-hd">Games &amp; Courses</h3>
-                <div class="unit-rows">
-                  <sc-for list="{{trends.gameUnits}}" as="g" hint-placeholder-count="6">
-                    <div class="unit-row {{g.cls}}" aria-label="{{g.aria}}">
-                      <span class="unit-lbl">{{g.name}}</span>
-                      <div class="unit-tiles">
-                        <sc-for list="{{g.tiles}}" as="t" hint-placeholder-count="4">
-                          <button class="u-sq {{t.cls}}" title="{{t.tip}}" aria-label="{{t.tip}}" sc-camel-on-click="{{t.go}}" data-action="open-gathering" data-gathering="{{t.sid}}"></button>
-                        </sc-for>
-                      </div>
-                      <span class="unit-v num">{{g.pct}}</span>
-                    </div>
-                  </sc-for>
-                </div>
-              </div>
-            </sc-if>
             <sc-if value="{{trends.hasLocVisits}}" hint-placeholder-val="{{ false }}">
               <div class="panel loc-panel">
                 <h3 class="panel-hd">Locations</h3>
@@ -445,6 +427,58 @@
                       <span class="loc-track"><span class="loc-bar" style="width: {{a.w}}"></span></span>
                       <span class="loc-n num">{{a.nText}}</span>
                       <span class="loc-v num">{{a.pct}}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{trends.studioAway.hasStudioAway}}" hint-placeholder-val="{{ false }}">
+              <div class="panel db-panel">
+                <div class="db-hd">
+                  <h3 class="panel-hd">Studio vs. Away</h3>
+                  <div class="db-key" aria-hidden="true">
+                    <span class="db-k"><span class="db-dot away"></span>Away</span>
+                    <span class="db-k"><span class="db-dot studio"></span>Studio</span>
+                  </div>
+                </div>
+                <div class="db-rows" role="group" aria-label="Studio versus away attendance by member">
+                  <sc-for list="{{trends.studioAway.rows}}" as="r" hint-placeholder-count="5">
+                    <div class="db-row {{r.dir}}" title="{{r.tip}}" aria-label="{{r.tip}}">
+                      <span class="db-nm">{{r.name}}</span>
+                      <div class="db-track" aria-hidden="true">
+                        <span class="db-rail"></span>
+                        <span class="db-bridge" style="left: {{r.barLeft}}; width: {{r.barWidth}}"></span>
+                        <span class="db-pt away" style="left: {{r.awayLeft}}"></span>
+                        <span class="db-pt studio" style="left: {{r.studioLeft}}"></span>
+                      </div>
+                      <span class="db-vals num"><span class="db-va">{{r.awayText}}</span><span class="db-sep">·</span><span class="db-vs">{{r.studioText}}</span></span>
+                    </div>
+                  </sc-for>
+                </div>
+                <div class="db-axis" aria-hidden="true">
+                  <span class="db-nm"></span>
+                  <div class="db-ticks">
+                    <sc-for list="{{trends.studioAway.ticks}}" as="t" hint-placeholder-count="3">
+                      <span class="db-tick num" style="left: {{t.left}}">{{t.label}}</span>
+                    </sc-for>
+                  </div>
+                  <span class="db-vals"></span>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{trends.hasGameUnits}}" hint-placeholder-val="{{ false }}">
+              <div class="panel span-2 unit-panel">
+                <h3 class="panel-hd">Games &amp; Courses</h3>
+                <div class="unit-rows unit-two">
+                  <sc-for list="{{trends.gameUnits}}" as="g" hint-placeholder-count="6">
+                    <div class="unit-row {{g.cls}}" aria-label="{{g.aria}}">
+                      <span class="unit-lbl">{{g.name}}</span>
+                      <div class="unit-tiles">
+                        <sc-for list="{{g.tiles}}" as="t" hint-placeholder-count="4">
+                          <button class="u-sq {{t.cls}}" title="{{t.tip}}" aria-label="{{t.tip}}" sc-camel-on-click="{{t.go}}" data-action="open-gathering" data-gathering="{{t.sid}}"></button>
+                        </sc-for>
+                      </div>
+                      <span class="unit-v num">{{g.pct}}</span>
                     </div>
                   </sc-for>
                 </div>
@@ -826,10 +860,20 @@
             </span>
           </div>
           <div class="ring" role="img" aria-label="{{mv.pctLabel}}">
-            <svg sc-camel-view-box="0 0 100 100" aria-hidden="true">
-              <circle class="track" cx="50" cy="50" r="42"></circle>
-              <circle class="arc" cx="50" cy="50" r="42" stroke-dasharray="{{mv.dash}}" transform="rotate(-90 50 50)"></circle>
-            </svg>
+            <sc-if value="{{mv.hasClock}}" hint-placeholder-val="{{ true }}">
+              <svg class="clock-svg" sc-camel-view-box="0 0 120 120" aria-hidden="true">
+                <circle class="clock-noon" cx="60" cy="4" r="1.8"></circle>
+                <path class="clock-miss" d="{{mv.clockMiss}}" stroke-width="{{mv.clockStroke}}"></path>
+                <path class="clock-here" d="{{mv.clockHere}}" stroke-width="{{mv.clockStroke}}"></path>
+                <path class="clock-beer" d="{{mv.clockBeer}}" stroke-width="{{mv.clockStroke}}"></path>
+                <path class="clock-streak" d="{{mv.clockStreak}}" stroke-width="{{mv.clockStroke}}"></path>
+              </svg>
+            </sc-if>
+            <sc-if value="{{mv.noClock}}" hint-placeholder-val="{{ false }}">
+              <svg sc-camel-view-box="0 0 100 100" aria-hidden="true">
+                <circle class="track" cx="50" cy="50" r="42"></circle>
+              </svg>
+            </sc-if>
             <span class="ring-in" aria-hidden="true">
               <span class="ring-pct">{{mv.pctText}}</span>
               <span class="ring-frac num">{{mv.fraction}}</span>
@@ -866,6 +910,20 @@
                   <div class="ends" aria-hidden="true">
                     <span class="endpt all" style="top: {{mv.endAll.top}}%">{{mv.endAll.text}}</span>
                     <span class="endpt me" style="top: {{mv.endMe.top}}%">{{mv.endMe.text}}</span>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{mv.hasWingmen}}" hint-placeholder-val="{{ false }}">
+                <div class="panel wing-panel">
+                  <h3 class="panel-hd">Most Often With</h3>
+                  <div class="wing-grid">
+                    <sc-for list="{{mv.wingmen}}" as="w" hint-placeholder-count="4">
+                      <button class="wing-card {{w.cls}}" title="{{w.tip}}" aria-label="{{w.tip}}" sc-camel-on-click="{{w.open}}" data-action="open-member" data-member="{{w.id}}">
+                        <span class="wing-nm">{{w.name}}</span>
+                        <span class="wing-pct num">{{w.pctText}}</span>
+                        <span class="wing-frac num">{{w.frac}}</span>
+                      </button>
+                    </sc-for>
                   </div>
                 </div>
               </sc-if>

@@ -691,6 +691,80 @@ function buildSizeHistogram(ctx, bind) {
   return { hasSizeHist: true, buckets };
 }
 
+function buildStudioAway(ctx) {
+  const rows = ctx.C.rows;
+  const mem = ctx.mem;
+  if (rows.length < 2 || !mem.length) {
+    return { hasStudioAway: false, studioN: 0, awayN: 0, ticks: [], rows: [] };
+  }
+  let studioN = 0;
+  let awayN = 0;
+  const byMem = Object.fromEntries(mem.map((m) => [m.id, { sp: 0, st: 0, ap: 0, at: 0 }]));
+  rows.forEach((r) => {
+    if (!r.known) return;
+    const acts = sessionActivities(r.s);
+    const hasStudio = acts.some((a) => a.location && a.location.toLowerCase() === 'studio');
+    const hasAway = acts.some((a) => a.location && a.location.toLowerCase() !== 'studio');
+    if (hasStudio) studioN++;
+    if (hasAway) awayN++;
+    if (!hasStudio && !hasAway) return;
+    mem.forEach((m) => {
+      const v = r.s.att && r.s.att[m.id];
+      if (v === null || v === undefined) return;
+      if (hasStudio) { byMem[m.id].st++; if (v) byMem[m.id].sp++; }
+      if (hasAway) { byMem[m.id].at++; if (v) byMem[m.id].ap++; }
+    });
+  });
+  if (!studioN || !awayN) {
+    return { hasStudioAway: false, studioN, awayN, ticks: [], rows: [] };
+  }
+  const raw = mem.map((m) => {
+    const rec = byMem[m.id];
+    if (!rec.st || !rec.at) return null;
+    const sp = Math.round(rec.sp * 100 / rec.st);
+    const ap = Math.round(rec.ap * 100 / rec.at);
+    return { id: m.id, name: m.name, sp, ap, rec };
+  }).filter(Boolean);
+  if (!raw.length) {
+    return { hasStudioAway: false, studioN, awayN, ticks: [], rows: [] };
+  }
+  const minPct = Math.min(...raw.flatMap((r) => [r.sp, r.ap]));
+  const axisMin = minPct >= 55 ? 50 : (minPct >= 30 ? 25 : 0);
+  const span = 100 - axisMin;
+  const posOf = (v) => Math.max(0, Math.min(100, ((v - axisMin) / span) * 100));
+
+  const outRows = raw
+    .sort((a, b) => (b.sp - a.sp) || (b.ap - a.ap) || a.name.localeCompare(b.name))
+    .map((r) => {
+      const aPos = posOf(r.ap);
+      const sPos = posOf(r.sp);
+      const lo = Math.min(aPos, sPos);
+      const w = Math.abs(sPos - aPos);
+      const dir = r.sp > r.ap ? 'studio' : (r.ap > r.sp ? 'away' : 'tie');
+      return {
+        id: r.id,
+        name: r.name,
+        dir,
+        awayLeft: aPos.toFixed(1) + '%',
+        studioLeft: sPos.toFixed(1) + '%',
+        barLeft: lo.toFixed(1) + '%',
+        barWidth: w.toFixed(1) + '%',
+        awayText: r.ap + '%',
+        studioText: r.sp + '%',
+        tip: r.name + ': ' + r.ap + '% away (' + r.rec.ap + '/' + r.rec.at + ') vs ' + r.sp + '% at Studio (' + r.rec.sp + '/' + r.rec.st + ')'
+      };
+    });
+
+  const mid = Math.round((axisMin + 100) / 2);
+  const ticks = [
+    { label: axisMin + '%', left: '0%' },
+    { label: mid + '%', left: '50%' },
+    { label: '100%', left: '100%' }
+  ];
+
+  return { hasStudioAway: true, studioN, awayN, ticks, rows: outRows };
+}
+
 function buildSunMon(ctx) {
   const rows = ctx.C.rows;
   const sun = { p: 0, k: 0, n: 0, full: 0 };
@@ -867,6 +941,7 @@ function buildGroupTrends(ctx, bind) {
   const locVisits = buildLocationVisits(ctx);
   const coAttend = buildCoAttendance(ctx);
   const sizeHist = buildSizeHistogram(ctx, bind);
+  const studioAway = buildStudioAway(ctx);
   const sunMon = buildSunMon(ctx);
   const contrib = buildContribMatrix(rows, ctx.S.today, bind);
   const race = buildSeasonRace(ctx, bind);
@@ -883,6 +958,7 @@ function buildGroupTrends(ctx, bind) {
     catMatrix,
     gameUnits, hasGameUnits: gameUnits.length > 0,
     locVisits, hasLocVisits: locVisits.length > 0,
+    studioAway,
     coAttend,
     sizeHist,
     sunMon,
@@ -1020,7 +1096,7 @@ const SELECTORS = {
     }));
     const trends = boardMode === 'trends'
       ? buildGroupTrends(ctx, bind)
-      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, catMatrix: { hasCatMatrix: false, cols: [], rows: [], colStyle: '' }, gameUnits: [], hasGameUnits: false, locVisits: [], hasLocVisits: false, coAttend: { hasCo: false, cols: [], rows: [], colStyle: '' }, sizeHist: { hasSizeHist: false, buckets: [] }, sunMon: { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
+      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, catMatrix: { hasCatMatrix: false, cols: [], rows: [], colStyle: '' }, gameUnits: [], hasGameUnits: false, locVisits: [], hasLocVisits: false, studioAway: { hasStudioAway: false, studioN: 0, awayN: 0, ticks: [], rows: [] }, coAttend: { hasCo: false, cols: [], rows: [], colStyle: '' }, sizeHist: { hasSizeHist: false, buckets: [] }, sunMon: { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
     return {
       boardModes: [
         { key: 'overview', label: 'Overview', cls: boardMode === 'overview' ? 'on' : '', on: boardMode === 'overview', pick: bind('setBoardMode', { mode: 'overview' }) },
@@ -1257,6 +1333,62 @@ const SELECTORS = {
     const inRun = (r, i) => !!r && i >= r.start && i < r.start + r.len;
     const endOf = (r, i) => !!r && i === r.start + r.len - 1;
 
+    const knownIndexed = mm.cells
+      .map((c, i) => ({ c, i }))
+      .filter((x) => !x.c.unknown);
+    const tickCount = knownIndexed.length;
+    const tickStroke = tickCount <= 10 ? 6 : (tickCount <= 24 ? 4 : (tickCount <= 50 ? 2.6 : 2));
+    const clockPaths = { miss: [], here: [], streak: [], beer: [] };
+    if (tickCount > 0) {
+      const seg = (angle, r1, r2) => {
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        return 'M' + (60 + cos * r1).toFixed(1) + ' ' + (60 + sin * r1).toFixed(1) +
+          'L' + (60 + cos * r2).toFixed(1) + ' ' + (60 + sin * r2).toFixed(1);
+      };
+      knownIndexed.forEach((item, idx) => {
+        const angle = -Math.PI / 2 + (idx / tickCount) * Math.PI * 2;
+        if (inRun(current, item.i)) {
+          clockPaths.streak.push(seg(angle, 42, 54.5));
+        } else if (item.c.here) {
+          clockPaths.here.push(seg(angle, 43.5, 53.5));
+        } else if (item.c.beer) {
+          clockPaths.beer.push(seg(angle, 44.5, 53));
+        } else {
+          clockPaths.miss.push(seg(angle, 47.5, 51.5));
+        }
+      });
+    }
+
+    const wingmen = ctx.mem
+      .filter((other) => other.id !== mm.id)
+      .map((other) => {
+        let both = 0;
+        let tot = 0;
+        C.rows.forEach((r) => {
+          const a = r.s.att && r.s.att[mm.id];
+          const b = r.s.att && r.s.att[other.id];
+          if (a === null || a === undefined || b === null || b === undefined) return;
+          tot++;
+          if (a && b) both++;
+        });
+        if (!tot) return null;
+        const pct = Math.round(both * 100 / tot);
+        return {
+          id: other.id,
+          name: other.name,
+          initial: other.initial,
+          pct,
+          pctText: pct + '%',
+          frac: both + '/' + tot,
+          cls: pct >= 80 ? 'high' : '',
+          tip: mm.name + ' + ' + other.name + ': ' + both + ' of ' + tot + ' nights together (' + pct + '%)',
+          open: bind('openMember', { id: other.id })
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => (b.pct - a.pct) || a.name.localeCompare(b.name));
+
     const lastMe = mm.series.length ? mm.series[mm.series.length - 1] : 0;
     const lastAll = C.groupSeries.length ? C.groupSeries[C.groupSeries.length - 1] : 0;
     let topMe = yOf(lastMe); let topAll = yOf(lastAll);
@@ -1280,6 +1412,15 @@ const SELECTORS = {
         pintLabel: ctx.isHistorical ? (mm.attended + ' of ' + mm.knownCount + ' gatherings attended') : (mm.earned.length ? plural(mm.earned.length, 'beer', 'beers') + ' earned: ' + mm.owed + ' owed, ' + mm.fulfilled + ' settled' : 'No beers earned'),
         shift: liquidShift(strikes), liqCls: liquidClass(strikes),
         dash: ((mm.pct || 0) / 100 * CIRC).toFixed(1) + ' ' + CIRC.toFixed(1),
+        hasClock: tickCount > 0,
+        noClock: tickCount === 0,
+        clockStroke: String(tickStroke),
+        clockMiss: clockPaths.miss.join(' '),
+        clockHere: clockPaths.here.join(' '),
+        clockStreak: clockPaths.streak.join(' '),
+        clockBeer: clockPaths.beer.join(' '),
+        wingmen: wingmen,
+        hasWingmen: wingmen.length > 0,
         fraction: mm.knownCount ? mm.attended + '/' + mm.knownCount : '',
         pctLabel: mm.pctText + ' attendance, ' + mm.attended + ' of ' + mm.knownCount + ' gatherings, ' + mm.missed + ' missed',
         hasData: mm.knownCount > 0, noData: mm.knownCount === 0, hasLine: C.count > 1,
