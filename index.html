@@ -1616,8 +1616,8 @@ function formatActivityMetaItem(item) {
 function formatSessionTitle(s) {
   const acts = sessionActivities(s);
   if (!acts.length) return String(s && s.activity || '');
-  if (acts.length === 1) return acts[0].activity;
-  return acts.map((a) => a.activity).join(' + ');
+  const unique = [...new Set(acts.map((a) => a.activity))];
+  return unique.join(' + ');
 }
 
 function formatSessionMeta(s) {
