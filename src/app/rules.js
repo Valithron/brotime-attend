@@ -73,10 +73,24 @@ function formatSessionTitle(s) {
   return unique.join(' + ');
 }
 
+function sharedActivityLocation(acts) {
+  const locs = acts.map((a) => String(a.location || '').trim()).filter(Boolean);
+  if (locs.length < 2) return '';
+  const first = locs[0].toLowerCase();
+  return locs.every((l) => l.toLowerCase() === first) ? locs[0] : '';
+}
+
 function formatSessionMeta(s) {
   const acts = sessionActivities(s);
   if (!acts.length) return '';
   if (acts.length === 1) return formatActivityMetaItem(acts[0]);
+  const sharedLoc = sharedActivityLocation(acts);
+  if (sharedLoc) {
+    const details = [...new Set(acts.map((a) => String(a.game || '').trim()).filter(Boolean))];
+    const dedupedDetails = details.filter((d) => d.toLowerCase() !== sharedLoc.toLowerCase());
+    if (!dedupedDetails.length) return sharedLoc;
+    return dedupedDetails.join(' + ') + ' · ' + sharedLoc;
+  }
   return acts.map((a) => formatActivityMetaItem(a)).filter(Boolean).join(' + ');
 }
 
@@ -293,18 +307,24 @@ function allNonDiscLocationsMap(seasons) {
     stats.set(clean.toLowerCase(), { name: clean, preset: true, presetOrder: index, count: 0, lastDate: '', lastId: 0 });
   });
   const courseKeys = new Set(discGolfCoursesFor(seasons).map((c) => c.toLowerCase()));
-  allDatedActivityEntriesOf(seasons).forEach((entry) => {
-    if (isDiscGolf(entry.activity)) return;
-    const clean = String(entry.location || '').trim();
-    if (!clean || clean.toLowerCase() === 'other' || courseKeys.has(clean.toLowerCase())) return;
-    const key = clean.toLowerCase();
-    const rec = stats.get(key) || { name: clean, preset: false, presetOrder: 999, count: 0, lastDate: '', lastId: 0 };
-    rec.count++;
-    if (entry.date > rec.lastDate || (entry.date === rec.lastDate && entry.id > rec.lastId)) {
-      rec.lastDate = entry.date;
-      rec.lastId = entry.id;
-    }
-    stats.set(key, rec);
+  allSessionsOf(seasons).forEach((event) => {
+    const seenInEvent = new Set();
+    const date = String(event.date || '');
+    const id = Number(event.id) || 0;
+    sessionActivities(event).forEach((entry) => {
+      if (isDiscGolf(entry.activity)) return;
+      const clean = String(entry.location || '').trim();
+      const key = clean.toLowerCase();
+      if (!clean || key === 'other' || courseKeys.has(key) || seenInEvent.has(key)) return;
+      seenInEvent.add(key);
+      const rec = stats.get(key) || { name: clean, preset: false, presetOrder: 999, count: 0, lastDate: '', lastId: 0 };
+      rec.count++;
+      if (date > rec.lastDate || (date === rec.lastDate && id > rec.lastId)) {
+        rec.lastDate = date;
+        rec.lastId = id;
+      }
+      stats.set(key, rec);
+    });
   });
   return stats;
 }

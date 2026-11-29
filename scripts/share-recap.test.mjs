@@ -306,9 +306,28 @@ test('dropdowns grow from cleaned history, separate disc golf courses from locat
   const discMsg = context.shareMessage(session(5, '2026-07-27', { activity: 'Disc Golf', game: 'Aviary', location: 'Aviary' }), state.seasons[0]);
   assert.equal(discMsg.split('\n')[1], 'Disc Golf · Aviary');
 
-  // Multi-activity recap lists both activities clearly
+  // Multi-activity recap lists both activities clearly and consolidates a shared location
   const multiMsg = context.shareMessage(state.seasons[1].sessions[1], state.seasons[0]);
   assert.equal(multiMsg.split('\n')[1], 'Disc Golf (Cottonwood) + Video Games (Battlefield 6)');
+
+  const sameLocEvent = session(5, '2026-03-16', {
+    activity: 'Juice/Wine Night + Board Games', game: 'Juice', location: "Adam's House",
+    activities: [
+      { activity: 'Juice/Wine Night', game: 'Juice', location: "Adam's House" },
+      { activity: 'Board Games', game: 'Pummel Party', location: "Adam's House" }
+    ]
+  });
+  assert.equal(context.formatSessionMeta(sameLocEvent), "Juice + Pummel Party · Adam's House");
+  assert.equal(context.shareMessage(sameLocEvent, state.seasons[0]).split('\n')[1], "Juice/Wine Night (Juice) + Board Games (Pummel Party) · Adam's House");
+
+  const oneBlankDetail = session(5, '2024-10-06', {
+    activity: 'Other + Board Games', game: 'Fire Pit & Hot Dogs', location: "Adam's House",
+    activities: [
+      { activity: 'Other', game: 'Fire Pit & Hot Dogs', location: "Adam's House" },
+      { activity: 'Board Games', game: '', location: "Adam's House" }
+    ]
+  });
+  assert.equal(context.formatSessionMeta(oneBlankDetail), "Fire Pit & Hot Dogs · Adam's House");
 
   // Picking Other on Disc Golf requires course name before Save
   state.form.activity = 'Disc Golf';

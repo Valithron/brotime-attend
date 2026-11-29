@@ -127,6 +127,14 @@ function shareMug(session) {
 function shareMetadataLine(session) {
   const acts = sessionActivities(session);
   if (acts.length > 1) {
+    const sharedLoc = sharedActivityLocation(acts);
+    if (sharedLoc) {
+      const parts = acts.map((a) => {
+        const g = String(a.game || '').trim();
+        return g && g.toLowerCase() !== sharedLoc.toLowerCase() ? a.activity + ' (' + g + ')' : a.activity;
+      }).join(' + ');
+      return parts + ' · ' + sharedLoc;
+    }
     return acts.map((a) => {
       const m = formatActivityMetaItem(a);
       return m ? a.activity + ' (' + m + ')' : a.activity;
