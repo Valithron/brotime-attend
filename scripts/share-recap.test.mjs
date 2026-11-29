@@ -429,14 +429,18 @@ test('Year switcher supports historical years with John, All Time with alumni to
   assert.equal(board.trends.sunMon.members.find(m => m.id === 'n').side, 'mon');
   assert.equal(board.trends.sunMon.members.find(m => m.id === 'a').side, 'tie');
 
-  // Category x Member tile grid, Game unit rows, Location visits, Co-Attendance, and Headcount histogram
+  // Category x Member tile grid, separated Games & Disc Golf units, non-course Locations, Co-Attendance, and Headcount histogram
   assert.equal(board.trends.catMatrix.hasCatMatrix, true);
   assert.equal(board.trends.catMatrix.cols.length, 5);
   assert.equal(board.trends.catMatrix.rows[0].name, 'Video Games');
+  assert.equal(board.trends.catMatrix.rows[0].icon, 'i-cat-vg');
   assert.equal(board.trends.hasGameUnits, true);
-  assert.equal(board.trends.gameUnits[0].tiles.length >= 1, true);
+  assert.ok(!board.trends.gameUnits.some(g => g.name === 'Cottonwood'));
+  assert.equal(board.trends.hasDiscUnits, true);
+  assert.ok(board.trends.discUnits.some(g => g.name === 'Cottonwood'));
   assert.equal(board.trends.hasLocVisits, true);
   assert.equal(board.trends.locVisits[0].name, 'Studio');
+  assert.ok(!board.trends.locVisits.some(l => l.name === 'Cottonwood'));
   assert.equal(board.trends.coAttend.hasCo, true);
   assert.equal(board.trends.coAttend.rows.length, 5);
   assert.equal(board.trends.sizeHist.hasSizeHist, true);
@@ -467,8 +471,13 @@ test('Year switcher supports historical years with John, All Time with alumni to
   assert.equal(memberView.mv.wingmen.length, 5);
   assert.equal(memberView.mv.catPie.hasPie, true);
   assert.ok(memberView.mv.catPie.slices.length >= 2);
+  assert.ok(memberView.mv.catPie.rows.every(r => r.icon && r.icon.startsWith('i-cat-')));
   assert.equal(memberView.mv.hasGameUnits, true);
+  assert.ok(!memberView.mv.gameUnits.some(g => g.name === 'Cottonwood'));
+  assert.equal(memberView.mv.hasDiscUnits, true);
+  assert.ok(memberView.mv.discUnits.some(g => g.name === 'Cottonwood'));
   assert.equal(memberView.mv.hasLocBars, true);
+  assert.ok(!memberView.mv.locBars.some(l => l.name === 'Cottonwood'));
   assert.equal(memberView.mv.sunMon.hasSunMon, true);
 });
 

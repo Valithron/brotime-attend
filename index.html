@@ -611,7 +611,8 @@ button.mx-label:hover{color:var(--am-lt)}
 
 /* ---------- board bar, trends, multi-activity & callouts ---------- */
 .board-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
-.panel-hd{margin:0 0 6px;color:var(--mu);font:700 13px/1 var(--f-body);text-transform:uppercase;letter-spacing:.08em}
+.panel-hd{margin:0 0 6px;color:var(--mu);font:700 13px/1 var(--f-body);text-transform:uppercase;letter-spacing:.08em;display:flex;align-items:center;gap:6px}
+.hd-ico{width:15px;height:15px;color:var(--mu);flex:none}
 .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
 .kpi{background:var(--s1);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px 18px;display:flex;flex-direction:column;gap:4px}
 .kpi-lbl{color:var(--mu);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
@@ -728,9 +729,11 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 
 /* ---------- trends: Category x Member tile grid ---------- */
 .catmx-panel,.unit-panel,.loc-panel,.co-panel,.hist-panel{display:flex;flex-direction:column;gap:10px}
-.catmx-head,.catmx-row{display:grid;grid-template-columns:minmax(96px,124px) minmax(0,1fr) 26px;align-items:center;gap:8px}
+.catmx-head,.catmx-row{display:grid;grid-template-columns:minmax(112px,142px) minmax(0,1fr) 26px;align-items:center;gap:8px}
 .catmx-rows{display:flex;flex-direction:column;gap:6px}
-.catmx-lbl{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx);font-size:14px}
+.catmx-lbl{display:flex;align-items:center;gap:7px;min-width:0;font-weight:600;color:var(--tx);font-size:14px}
+.catmx-nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cat-ico{width:15px;height:15px;color:var(--mu);flex:none}
 .catmx-cells{display:grid;gap:5px}
 .catmx-col{text-align:center;color:var(--mu);font:700 12px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.06em}
 .catmx-sq{height:28px;border-radius:7px;display:grid;place-items:center;font:700 14px/1 var(--f-disp);border:1px solid transparent}
@@ -840,19 +843,32 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 .wing-card.high .wing-pct{color:var(--am)}
 .wing-frac{font-size:12px;color:var(--mu)}
 
-/* ---------- member: Category Pie Chart ---------- */
+/* ---------- member: Category Monochrome Donut Chart ---------- */
 .pie-panel,.mloc-panel{display:flex;flex-direction:column;gap:12px}
-.pie-wrap{display:grid;grid-template-columns:156px minmax(0,1fr);gap:20px;align-items:center}
-.pie-stage{position:relative;width:156px;height:156px;margin:0 auto}
-.pie-svg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
-.pie-slice{stroke:var(--s1);stroke-width:1.6;stroke-linejoin:round;pointer-events:auto}
-.pie-list{display:flex;flex-direction:column;gap:8px;min-width:0}
-.pie-row{display:grid;grid-template-columns:10px minmax(0,1fr) auto 42px;align-items:center;gap:9px;min-height:22px}
-.pie-dot{width:10px;height:10px;border-radius:3px}
+.pie-wrap{display:grid;grid-template-columns:176px minmax(0,1fr);gap:18px;align-items:center}
+.pie-stage{position:relative;width:176px;height:176px;margin:0 auto}
+.pie-svg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;transition:transform .18s var(--ease),opacity .18s var(--ease);overflow:visible}
+.pie-svg.active{transform:translate(var(--px,0),var(--py,0));z-index:3}
+.pie-svg.dim{opacity:.38}
+.pie-slice{stroke:var(--s1);stroke-width:2;stroke-linejoin:round;pointer-events:auto;cursor:pointer;transition:fill .16s var(--ease)}
+.pie-svg.active .pie-slice{fill:var(--am)}
+.pie-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;pointer-events:none;text-align:center}
+.pie-c-icon{display:none;width:18px;height:18px;color:var(--am);margin-bottom:1px}
+.pie-center.is-active .pie-c-icon{display:block}
+.pie-c-val{font:700 28px/1 var(--f-disp);color:var(--tx)}
+.pie-center.is-active .pie-c-val{color:var(--am);font-size:24px}
+.pie-c-sub{font-size:12px;color:var(--mu);letter-spacing:.03em}
+.pie-list{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pie-row{display:grid;grid-template-columns:8px 16px minmax(0,1fr) auto 42px;align-items:center;gap:8px;padding:5px 7px;border-radius:9px;min-height:30px;width:100%;text-align:left;transition:background .14s var(--ease)}
+.pie-row:hover,.pie-row.active{background:var(--s2)}
+.pie-sw{width:8px;height:8px;border-radius:2px;transition:background .14s var(--ease)}
+.pie-row.active .pie-sw{background:var(--am)!important}
+.pie-ico{width:15px;height:15px;color:var(--mu);transition:color .14s var(--ease)}
+.pie-row.active .pie-ico{color:var(--am)}
 .pie-nm{font-weight:600;color:var(--tx);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pie-frac{color:var(--mu);font-size:13px;white-space:nowrap}
 .pie-pct{text-align:right;font:700 18px/1 var(--f-disp);color:var(--tx)}
-.pie-row.full .pie-pct{color:var(--am)}
+.pie-row.full .pie-pct,.pie-row.active .pie-pct{color:var(--am)}
 .pie-row.zero .pie-pct{color:var(--mu)}
 
 /* ---------- member: Locations Attended + Missed Proportional Bars ---------- */
@@ -937,6 +953,14 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
     <symbol id="i-undo" sc-camel-view-box="0 0 24 24"><path d="M9 14L4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path></symbol>
     <symbol id="i-edit" sc-camel-view-box="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"></path></symbol>
     <symbol id="i-warn" sc-camel-view-box="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"></path></symbol>
+    <symbol id="i-cat-vg" sc-camel-view-box="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="5"></rect><path d="M8 10v4M6 12h4M15.5 11h.01M17.5 13h.01"></path></symbol>
+    <symbol id="i-cat-bg" sc-camel-view-box="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"></path></symbol>
+    <symbol id="i-cat-dg" sc-camel-view-box="0 0 24 24"><ellipse cx="13.5" cy="11.5" rx="8" ry="3.4" transform="rotate(-14 13.5 11.5)"></ellipse><path d="M8.5 12.6c2.5.7 6.5.2 9.4-1.2M2.5 14.5l3.5-.8M3.5 17.5l4-1"></path></symbol>
+    <symbol id="i-cat-mv" sc-camel-view-box="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 9.5h18M8 5l2 4.5M14 5l2 4.5"></path></symbol>
+    <symbol id="i-cat-pk" sc-camel-view-box="0 0 24 24"><path d="M12 3.5C8.5 8 4.5 10.6 4.5 14a3.8 3.8 0 0 0 6.5 2.6L9.5 20.5h5L13 16.6A3.8 3.8 0 0 0 19.5 14c0-3.4-4-6-7.5-10.5z"></path></symbol>
+    <symbol id="i-cat-jw" sc-camel-view-box="0 0 24 24"><path d="M8 3.5h8l-.8 5.2a3.8 3.8 0 0 1-6.4 0L8 3.5zM12 12.2v8.3M8.5 20.5h7M7.7 7.5h8.6"></path></symbol>
+    <symbol id="i-cat-bl" sc-camel-view-box="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="10.2" r="1.7"></circle><circle cx="12" cy="13.8" r="2"></circle></symbol>
+    <symbol id="i-cat-ot" sc-camel-view-box="0 0 24 24"><path d="M12 3.5 14.2 9.8 20.5 12l-6.3 2.2L12 20.5l-2.2-6.3L3.5 12l6.3-2.2z"></path></symbol>
   </defs>
 </svg>
 
@@ -1267,7 +1291,7 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
                 <div class="catmx-rows">
                   <sc-for list="{{trends.catMatrix.rows}}" as="r" hint-placeholder-count="6">
                     <div class="catmx-row" aria-label="{{r.aria}}">
-                      <span class="catmx-lbl">{{r.name}}</span>
+                      <span class="catmx-lbl"><svg class="i cat-ico" aria-hidden="true"><use href="#{{r.icon}}"></use></svg><span class="catmx-nm">{{r.name}}</span></span>
                       <div class="catmx-cells" style="grid-template-columns: {{trends.catMatrix.colStyle}}">
                         <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="5">
                           <span class="catmx-sq {{c.cls}} num" title="{{c.tip}}" aria-label="{{c.tip}}">{{c.val}}</span>
@@ -1363,10 +1387,28 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
               </div>
             </sc-if>
             <sc-if value="{{trends.hasGameUnits}}" hint-placeholder-val="{{ false }}">
-              <div class="panel span-2 unit-panel">
-                <h3 class="panel-hd">Games &amp; Courses</h3>
-                <div class="unit-rows unit-two">
+              <div class="panel unit-panel">
+                <h3 class="panel-hd">Games</h3>
+                <div class="unit-rows">
                   <sc-for list="{{trends.gameUnits}}" as="g" hint-placeholder-count="6">
+                    <div class="unit-row {{g.cls}}" aria-label="{{g.aria}}">
+                      <span class="unit-lbl">{{g.name}}</span>
+                      <div class="unit-tiles">
+                        <sc-for list="{{g.tiles}}" as="t" hint-placeholder-count="4">
+                          <button class="u-sq {{t.cls}}" title="{{t.tip}}" aria-label="{{t.tip}}" sc-camel-on-click="{{t.go}}" data-action="open-gathering" data-gathering="{{t.sid}}"></button>
+                        </sc-for>
+                      </div>
+                      <span class="unit-v num">{{g.pct}}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{trends.hasDiscUnits}}" hint-placeholder-val="{{ false }}">
+              <div class="panel unit-panel">
+                <h3 class="panel-hd"><svg class="i hd-ico" aria-hidden="true"><use href="#i-cat-dg"></use></svg>Disc Golf</h3>
+                <div class="unit-rows">
+                  <sc-for list="{{trends.discUnits}}" as="g" hint-placeholder-count="4">
                     <div class="unit-row {{g.cls}}" aria-label="{{g.aria}}">
                       <span class="unit-lbl">{{g.name}}</span>
                       <div class="unit-tiles">
@@ -1826,24 +1868,30 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
               <sc-if value="{{mv.catPie.hasPie}}" hint-placeholder-val="{{ true }}">
                 <div class="panel pie-panel">
                   <h3 class="panel-hd">By Category</h3>
-                  <div class="pie-wrap">
+                  <div class="pie-wrap" data-pie-wrap data-pie-total="{{mv.catPie.totalAtt}}">
                     <sc-if value="{{mv.catPie.hasSlices}}" hint-placeholder-val="{{ true }}">
                       <div class="pie-stage" role="img" aria-label="Attended nights by category">
                         <sc-for list="{{mv.catPie.slices}}" as="s" hint-placeholder-count="6">
-                          <svg class="pie-svg" sc-camel-view-box="0 0 120 120" aria-hidden="true">
-                            <path class="pie-slice" d="{{s.d}}" fill="{{s.color}}"><title>{{s.tip}}</title></path>
+                          <svg class="pie-svg" sc-camel-view-box="0 0 140 140" data-pie-slice="{{s.key}}" style="--px: {{s.popX}}; --py: {{s.popY}}" aria-hidden="true">
+                            <path class="pie-slice" d="{{s.d}}" fill="{{s.tone}}" fill-rule="evenodd" data-pie-cat="{{s.key}}" data-pie-icon="{{s.icon}}" data-pie-pct="{{s.pct}}" data-pie-frac="{{s.frac}}"><title>{{s.tip}}</title></path>
                           </svg>
                         </sc-for>
+                        <div class="pie-center" data-pie-center aria-hidden="true">
+                          <svg class="i pie-c-icon" data-pie-c-icon><use href="#i-cat-ot"></use></svg>
+                          <span class="pie-c-val num" data-pie-c-val>{{mv.catPie.totalAtt}}</span>
+                          <span class="pie-c-sub num" data-pie-c-sub>nights</span>
+                        </div>
                       </div>
                     </sc-if>
                     <div class="pie-list">
                       <sc-for list="{{mv.catPie.rows}}" as="r" hint-placeholder-count="6">
-                        <div class="pie-row {{r.cls}}" aria-label="{{r.aria}}">
-                          <span class="pie-dot" style="background: {{r.color}}" aria-hidden="true"></span>
+                        <button class="pie-row {{r.cls}}" type="button" data-pie-row="{{r.key}}" data-pie-cat="{{r.key}}" data-pie-icon="{{r.icon}}" data-pie-pct="{{r.pct}}" data-pie-frac="{{r.frac}}" aria-label="{{r.aria}}">
+                          <span class="pie-sw" style="background: {{r.tone}}" aria-hidden="true"></span>
+                          <svg class="i pie-ico" aria-hidden="true"><use href="#{{r.icon}}"></use></svg>
                           <span class="pie-nm">{{r.name}}</span>
                           <span class="pie-frac num">{{r.frac}}</span>
                           <span class="pie-pct num">{{r.pct}}</span>
-                        </div>
+                        </button>
                       </sc-for>
                     </div>
                   </div>
@@ -1851,9 +1899,27 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
               </sc-if>
               <sc-if value="{{mv.hasGameUnits}}" hint-placeholder-val="{{ false }}">
                 <div class="panel unit-panel">
-                  <h3 class="panel-hd">By Game / Course</h3>
+                  <h3 class="panel-hd">Games</h3>
                   <div class="unit-rows">
                     <sc-for list="{{mv.gameUnits}}" as="g" hint-placeholder-count="6">
+                      <div class="unit-row {{g.cls}}" aria-label="{{g.aria}}">
+                        <span class="unit-lbl">{{g.name}}</span>
+                        <div class="unit-tiles">
+                          <sc-for list="{{g.tiles}}" as="t" hint-placeholder-count="4">
+                            <button class="u-sq {{t.cls}}" title="{{t.tip}}" aria-label="{{t.tip}}" sc-camel-on-click="{{t.go}}" data-action="open-gathering" data-gathering="{{t.sid}}"></button>
+                          </sc-for>
+                        </div>
+                        <span class="unit-v num">{{g.frac}}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{mv.hasDiscUnits}}" hint-placeholder-val="{{ false }}">
+                <div class="panel unit-panel">
+                  <h3 class="panel-hd"><svg class="i hd-ico" aria-hidden="true"><use href="#i-cat-dg"></use></svg>Disc Golf</h3>
+                  <div class="unit-rows">
+                    <sc-for list="{{mv.discUnits}}" as="g" hint-placeholder-count="4">
                       <div class="unit-row {{g.cls}}" aria-label="{{g.aria}}">
                         <span class="unit-lbl">{{g.name}}</span>
                         <div class="unit-tiles">
@@ -2940,21 +3006,21 @@ function sessionRow(ctx, bind, r) {
   };
 }
 
-const CAT_COLORS = {
-  'video games': '#e89b3c',
-  'board games': '#f4eee1',
-  'disc golf': '#86b88e',
-  'movie night': '#69a9d6',
-  'poker': '#e65f45',
-  'juice/wine night': '#c284b8',
-  'other': '#b8a992',
-  'billiards': '#7eb8b3'
+const CAT_ICONS = {
+  'video games': 'i-cat-vg',
+  'board games': 'i-cat-bg',
+  'disc golf': 'i-cat-dg',
+  'movie night': 'i-cat-mv',
+  'poker': 'i-cat-pk',
+  'juice/wine night': 'i-cat-jw',
+  'billiards': 'i-cat-bl',
+  'other': 'i-cat-ot'
 };
-const CAT_FALLBACK = ['#d4a373', '#9db4c0', '#c9ada7', '#a3b18a'];
+const PIE_TONES = ['#ede6d8', '#c2b9aa', '#978e80', '#70685d', '#544e46', '#403b35', '#322e29', '#272420'];
 
-function catColorFor(name, idx) {
+function catIconFor(name) {
   const key = String(name || '').trim().toLowerCase();
-  return CAT_COLORS[key] || CAT_FALLBACK[idx % CAT_FALLBACK.length];
+  return CAT_ICONS[key] || 'i-cat-ot';
 }
 
 function buildMemberCatPie(mm) {
@@ -2969,54 +3035,78 @@ function buildMemberCatPie(mm) {
     .sort((a, b) => (b.p - a.p) || (b.t - a.t) || a.name.localeCompare(b.name));
 
   if (!entries.length) {
-    return { hasPie: false, hasSlices: false, slices: [], rows: [] };
+    return { hasPie: false, hasSlices: false, totalAtt: '0', slices: [], rows: [] };
   }
   const totalAtt = entries.reduce((sum, e) => sum + e.p, 0);
-  const R = 54;
-  const cx = 60;
-  const cy = 60;
+  const RO = 58;
+  const RI = 35;
+  const cx = 70;
+  const cy = 70;
   let angle = -Math.PI / 2;
   const slices = [];
   const rows = entries.map((e, idx) => {
-    const color = catColorFor(e.name, idx);
+    const tone = PIE_TONES[Math.min(idx, PIE_TONES.length - 1)];
+    const icon = catIconFor(e.name);
+    const key = e.name.toLowerCase();
     const share = totalAtt ? Math.round(e.p * 100 / totalAtt) : 0;
     if (e.p > 0 && totalAtt > 0) {
       const frac = e.p / totalAtt;
       const sweep = frac * Math.PI * 2;
       let d = '';
+      let popX = 0;
+      let popY = 0;
       if (frac >= 0.999) {
-        d = 'M' + cx + ' ' + (cy - R) + 'A' + R + ' ' + R + ' 0 1 1 ' + (cx - 0.01) + ' ' + (cy - R) + 'Z';
+        d = 'M' + cx + ' ' + (cy - RO) + 'A' + RO + ' ' + RO + ' 0 1 1 ' + (cx - 0.01) + ' ' + (cy - RO) + 'Z' +
+          'M' + cx + ' ' + (cy - RI) + 'A' + RI + ' ' + RI + ' 0 1 0 ' + (cx - 0.01) + ' ' + (cy - RI) + 'Z';
       } else {
         const a1 = angle;
         const a2 = angle + sweep;
-        const x1 = (cx + Math.cos(a1) * R).toFixed(2);
-        const y1 = (cy + Math.sin(a1) * R).toFixed(2);
-        const x2 = (cx + Math.cos(a2) * R).toFixed(2);
-        const y2 = (cy + Math.sin(a2) * R).toFixed(2);
+        const mid = a1 + sweep / 2;
+        popX = Math.cos(mid) * 6;
+        popY = Math.sin(mid) * 6;
+        const ox1 = (cx + Math.cos(a1) * RO).toFixed(2);
+        const oy1 = (cy + Math.sin(a1) * RO).toFixed(2);
+        const ox2 = (cx + Math.cos(a2) * RO).toFixed(2);
+        const oy2 = (cy + Math.sin(a2) * RO).toFixed(2);
+        const ix2 = (cx + Math.cos(a2) * RI).toFixed(2);
+        const iy2 = (cy + Math.sin(a2) * RI).toFixed(2);
+        const ix1 = (cx + Math.cos(a1) * RI).toFixed(2);
+        const iy1 = (cy + Math.sin(a1) * RI).toFixed(2);
         const large = sweep > Math.PI ? 1 : 0;
-        d = 'M' + cx + ' ' + cy + 'L' + x1 + ' ' + y1 + 'A' + R + ' ' + R + ' 0 ' + large + ' 1 ' + x2 + ' ' + y2 + 'Z';
+        d = 'M' + ox1 + ' ' + oy1 +
+          'A' + RO + ' ' + RO + ' 0 ' + large + ' 1 ' + ox2 + ' ' + oy2 +
+          'L' + ix2 + ' ' + iy2 +
+          'A' + RI + ' ' + RI + ' 0 ' + large + ' 0 ' + ix1 + ' ' + iy1 + 'Z';
       }
       angle += sweep;
       slices.push({
+        key,
         name: e.name,
+        icon,
         d,
-        color,
+        tone,
+        popX: popX.toFixed(1) + 'px',
+        popY: popY.toFixed(1) + 'px',
+        pct: e.pct + '%',
+        frac: e.p + '/' + e.t,
         tip: e.name + ': ' + e.p + '/' + e.t + ' (' + e.pct + '% attendance · ' + share + '% of attended nights)'
       });
     }
     return {
+      key,
       name: e.name,
-      color,
+      icon,
+      tone,
       frac: e.p + '/' + e.t,
       pct: e.pct + '%',
       cls: e.pct === 100 ? 'full' : (e.p === 0 ? 'zero' : ''),
       aria: e.name + ': ' + e.p + ' of ' + e.t + ' attended (' + e.pct + '%)'
     };
   });
-  return { hasPie: true, hasSlices: slices.length > 0, slices, rows };
+  return { hasPie: true, hasSlices: slices.length > 0, totalAtt: String(totalAtt), slices, rows };
 }
 
-function buildMemberGameUnits(C, mm, bind) {
+function buildMemberUnitList(C, mm, bind, { discOnly = false } = {}) {
   const map = {};
   C.rows.forEach((r) => {
     const raw = r.s.att && r.s.att[mm.id];
@@ -3025,7 +3115,13 @@ function buildMemberGameUnits(C, mm, bind) {
     const outcome = r.outcomes.find((o) => o.id === mm.id);
     const beer = !!(outcome && outcome.beer);
     const acts = sessionActivities(r.s);
-    [...new Set(acts.map((a) => a.game).filter(Boolean))].forEach((g) => {
+    const names = [...new Set(
+      acts
+        .filter((a) => (discOnly ? isDiscGolf(a.activity) : !isDiscGolf(a.activity)))
+        .map((a) => (discOnly ? (a.game || a.location) : a.game))
+        .filter(Boolean)
+    )];
+    names.forEach((g) => {
       if (!map[g]) map[g] = { p: 0, t: 0, items: [] };
       map[g].t++;
       if (here) map[g].p++;
@@ -3037,7 +3133,7 @@ function buildMemberGameUnits(C, mm, bind) {
     const pct = rec.t ? Math.round(rec.p * 100 / rec.t) : 0;
     return { name, p: rec.p, t: rec.t, pct, items: rec.items };
   });
-  const minN = mm.knownCount > 10 ? 2 : 1;
+  const minN = !discOnly && mm.knownCount > 10 ? 2 : 1;
   const filtered = all.filter((x) => x.t >= minN);
   const chosen = (filtered.length ? filtered : all)
     .sort((a, b) => (b.t - a.t) || (b.pct - a.pct) || a.name.localeCompare(b.name))
@@ -3063,9 +3159,35 @@ function buildMemberGameUnits(C, mm, bind) {
   });
 }
 
-function buildMemberLocBars(mm) {
-  const all = Object.keys(mm.byLocation).map((name) => {
-    const rec = mm.byLocation[name];
+function buildMemberLocBars(C, mm) {
+  const courseKeys = new Set();
+  C.rows.forEach((r) => {
+    sessionActivities(r.s).forEach((a) => {
+      if (isDiscGolf(a.activity)) {
+        const c = String(a.game || a.location || '').trim().toLowerCase();
+        if (c) courseKeys.add(c);
+      }
+    });
+  });
+  const map = {};
+  C.rows.forEach((r) => {
+    const raw = r.s.att && r.s.att[mm.id];
+    if (raw === null || raw === undefined) return;
+    const here = !!raw;
+    const locs = [...new Set(
+      sessionActivities(r.s)
+        .filter((a) => !isDiscGolf(a.activity))
+        .map((a) => String(a.location || '').trim())
+        .filter((l) => l && !courseKeys.has(l.toLowerCase()))
+    )];
+    locs.forEach((l) => {
+      if (!map[l]) map[l] = { p: 0, t: 0 };
+      map[l].t++;
+      if (here) map[l].p++;
+    });
+  });
+  const all = Object.keys(map).map((name) => {
+    const rec = map[name];
     const pct = rec.t ? Math.round(rec.p * 100 / rec.t) : 0;
     return { name, p: rec.p, t: rec.t, pct };
   });
@@ -3387,6 +3509,7 @@ function buildCatMatrix(ctx) {
     });
     return {
       name: cat,
+      icon: catIconFor(cat),
       count: String(rec.n),
       aria: cat + ', ' + plural(rec.n, 'night', 'nights'),
       cells
@@ -3400,13 +3523,19 @@ function buildCatMatrix(ctx) {
   };
 }
 
-function buildGameUnits(ctx, bind) {
+function buildGroupUnitList(ctx, bind, { discOnly = false } = {}) {
   const rows = ctx.C.rows;
   const map = {};
   rows.forEach((r) => {
     if (!r.known) return;
     const acts = sessionActivities(r.s);
-    [...new Set(acts.map((a) => a.game).filter(Boolean))].forEach((g) => {
+    const names = [...new Set(
+      acts
+        .filter((a) => (discOnly ? isDiscGolf(a.activity) : !isDiscGolf(a.activity)))
+        .map((a) => (discOnly ? (a.game || a.location) : a.game))
+        .filter(Boolean)
+    )];
+    names.forEach((g) => {
       if (!map[g]) map[g] = { p: 0, k: 0, items: [] };
       map[g].p += r.present;
       map[g].k += r.known;
@@ -3418,7 +3547,7 @@ function buildGameUnits(ctx, bind) {
     const pct = rec.k ? Math.round(rec.p * 100 / rec.k) : 0;
     return { name, pct, items: rec.items };
   });
-  const minN = rows.length > 10 ? 2 : 1;
+  const minN = !discOnly && rows.length > 10 ? 2 : 1;
   const filtered = all.filter((x) => x.items.length >= minN);
   const chosen = (filtered.length ? filtered : all)
     .sort((a, b) => (b.items.length - a.items.length) || (b.pct - a.pct) || a.name.localeCompare(b.name))
@@ -3445,11 +3574,26 @@ function buildGameUnits(ctx, bind) {
 
 function buildLocationVisits(ctx) {
   const rows = ctx.C.rows;
+  const courseKeys = new Set();
+  rows.forEach((r) => {
+    sessionActivities(r.s).forEach((a) => {
+      if (isDiscGolf(a.activity)) {
+        const c = String(a.game || a.location || '').trim().toLowerCase();
+        if (c) courseKeys.add(c);
+      }
+    });
+  });
   const map = {};
   rows.forEach((r) => {
     if (!r.known) return;
     const acts = sessionActivities(r.s);
-    [...new Set(acts.map((a) => a.location).filter(Boolean))].forEach((l) => {
+    const locs = [...new Set(
+      acts
+        .filter((a) => !isDiscGolf(a.activity))
+        .map((a) => String(a.location || '').trim())
+        .filter((l) => l && !courseKeys.has(l.toLowerCase()))
+    )];
+    locs.forEach((l) => {
       if (!map[l]) map[l] = { p: 0, k: 0, n: 0 };
       map[l].p += r.present;
       map[l].k += r.known;
@@ -3804,7 +3948,8 @@ function buildGroupTrends(ctx, bind) {
   const locations = formatGroupBars(byLocation, { maxItems: 12 });
   const weekdays = formatGroupBars(byWeekday, { sortByWeekday: true });
   const catMatrix = buildCatMatrix(ctx);
-  const gameUnits = buildGameUnits(ctx, bind);
+  const gameUnits = buildGroupUnitList(ctx, bind, { discOnly: false });
+  const discUnits = buildGroupUnitList(ctx, bind, { discOnly: true });
   const locVisits = buildLocationVisits(ctx);
   const coAttend = buildCoAttendance(ctx);
   const sizeHist = buildSizeHistogram(ctx, bind);
@@ -3824,6 +3969,7 @@ function buildGroupTrends(ctx, bind) {
     race,
     catMatrix,
     gameUnits, hasGameUnits: gameUnits.length > 0,
+    discUnits, hasDiscUnits: discUnits.length > 0,
     locVisits, hasLocVisits: locVisits.length > 0,
     studioAway,
     coAttend,
@@ -3963,7 +4109,7 @@ const SELECTORS = {
     }));
     const trends = boardMode === 'trends'
       ? buildGroupTrends(ctx, bind)
-      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, catMatrix: { hasCatMatrix: false, cols: [], rows: [], colStyle: '' }, gameUnits: [], hasGameUnits: false, locVisits: [], hasLocVisits: false, studioAway: { hasStudioAway: false, studioN: 0, awayN: 0, ticks: [], rows: [] }, coAttend: { hasCo: false, cols: [], rows: [], colStyle: '' }, sizeHist: { hasSizeHist: false, buckets: [] }, sunMon: { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
+      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, catMatrix: { hasCatMatrix: false, cols: [], rows: [], colStyle: '' }, gameUnits: [], hasGameUnits: false, discUnits: [], hasDiscUnits: false, locVisits: [], hasLocVisits: false, studioAway: { hasStudioAway: false, studioN: 0, awayN: 0, ticks: [], rows: [] }, coAttend: { hasCo: false, cols: [], rows: [], colStyle: '' }, sizeHist: { hasSizeHist: false, buckets: [] }, sunMon: { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
     return {
       boardModes: [
         { key: 'overview', label: 'Overview', cls: boardMode === 'overview' ? 'on' : '', on: boardMode === 'overview', pick: bind('setBoardMode', { mode: 'overview' }) },
@@ -4166,8 +4312,9 @@ const SELECTORS = {
     const locs = buildBreakdownBars(mm.byLocation, { maxItems: 10 });
     const days = buildBreakdownBars(mm.byWeekday, { sortByWeekday: true });
     const catPie = buildMemberCatPie(mm);
-    const gameUnits = buildMemberGameUnits(C, mm, bind);
-    const locBars = buildMemberLocBars(mm);
+    const gameUnits = buildMemberUnitList(C, mm, bind, { discOnly: false });
+    const discUnits = buildMemberUnitList(C, mm, bind, { discOnly: true });
+    const locBars = buildMemberLocBars(C, mm);
     const sunMon = buildMemberSunMon(mm);
 
     const calloutSource = Object.keys(mm.byActivity)
@@ -4326,6 +4473,7 @@ const SELECTORS = {
         days: days, hasDays: days.length > 0,
         catPie: catPie,
         gameUnits: gameUnits, hasGameUnits: gameUnits.length > 0,
+        discUnits: discUnits, hasDiscUnits: discUnits.length > 0,
         locBars: locBars, hasLocBars: locBars.length > 0,
         sunMon: sunMon,
         hist: [...mm.cells].reverse().map((c) => ({
@@ -4669,10 +4817,83 @@ class Component extends DCLogic {
     this._onRaceLeave = () => {
       activePlot = null;
       hideScrub();
+      if (hoveredPieWrap) {
+        applyPieState(hoveredPieWrap, hoveredPieWrap._pinnedPie || null);
+        hoveredPieWrap = null;
+      }
     };
     document.addEventListener('pointermove', this._onRaceMove);
     document.addEventListener('pointerdown', this._onRaceDown);
     document.addEventListener('mouseleave', this._onRaceLeave);
+
+    /* Interactive hover & tap spotlighting on Member Category Donut */
+    const applyPieState = (wrap, key) => {
+      if (!wrap) return;
+      const slices = wrap.querySelectorAll('[data-pie-slice]');
+      const rows = wrap.querySelectorAll('[data-pie-row]');
+      const center = wrap.querySelector('[data-pie-center]');
+      const cIcon = wrap.querySelector('[data-pie-c-icon] use');
+      const cVal = wrap.querySelector('[data-pie-c-val]');
+      const cSub = wrap.querySelector('[data-pie-c-sub]');
+      if (!key) {
+        slices.forEach((el) => { el.classList.remove('active', 'dim'); });
+        rows.forEach((el) => { el.classList.remove('active'); });
+        if (center) center.classList.remove('is-active');
+        if (cVal) cVal.textContent = wrap.getAttribute('data-pie-total') || '';
+        if (cSub) cSub.textContent = 'nights';
+        return;
+      }
+      let metaEl = null;
+      rows.forEach((el) => {
+        const hit = el.getAttribute('data-pie-row') === key;
+        el.classList.toggle('active', hit);
+        if (hit) metaEl = el;
+      });
+      slices.forEach((el) => {
+        const hit = el.getAttribute('data-pie-slice') === key;
+        el.classList.toggle('active', hit);
+        el.classList.toggle('dim', !hit);
+        if (hit && !metaEl) metaEl = el.querySelector('[data-pie-cat]');
+      });
+      if (center && metaEl) {
+        const icon = metaEl.getAttribute('data-pie-icon') || 'i-cat-ot';
+        if (cIcon) cIcon.setAttribute('href', '#' + icon);
+        if (cVal) cVal.textContent = metaEl.getAttribute('data-pie-pct') || '';
+        if (cSub) cSub.textContent = metaEl.getAttribute('data-pie-frac') || '';
+        center.classList.add('is-active');
+      }
+    };
+    let hoveredPieWrap = null;
+    this._onPieOver = (e) => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      const item = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-pie-cat]') : null;
+      const wrap = item ? item.closest('[data-pie-wrap]') : null;
+      if (wrap && item) {
+        hoveredPieWrap = wrap;
+        applyPieState(wrap, item.getAttribute('data-pie-cat'));
+      } else if (hoveredPieWrap && (!e.target || typeof e.target.closest !== 'function' || !e.target.closest('[data-pie-wrap]'))) {
+        applyPieState(hoveredPieWrap, hoveredPieWrap._pinnedPie || null);
+        hoveredPieWrap = null;
+      }
+    };
+    this._onPieClick = (e) => {
+      const item = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-pie-cat]') : null;
+      const wrap = item ? item.closest('[data-pie-wrap]') : null;
+      if (wrap && item) {
+        const key = item.getAttribute('data-pie-cat');
+        wrap._pinnedPie = wrap._pinnedPie === key ? null : key;
+        applyPieState(wrap, wrap._pinnedPie);
+        return;
+      }
+      document.querySelectorAll('[data-pie-wrap]').forEach((w) => {
+        if (w._pinnedPie) {
+          w._pinnedPie = null;
+          applyPieState(w, null);
+        }
+      });
+    };
+    document.addEventListener('pointerover', this._onPieOver);
+    document.addEventListener('click', this._onPieClick);
     const snap = () => snapshotOf(buildContext(this.state));
     this._api = {
       actions: Object.keys(ACTIONS).concat(['copyWeeklyRecap', 'selectShareFallback', 'openPinModal', 'closePinModal', 'submitPin', 'lockEditing']),
@@ -4853,6 +5074,8 @@ class Component extends DCLogic {
     if (this._onRaceMove) document.removeEventListener('pointermove', this._onRaceMove);
     if (this._onRaceDown) document.removeEventListener('pointerdown', this._onRaceDown);
     if (this._onRaceLeave) document.removeEventListener('mouseleave', this._onRaceLeave);
+    if (this._onPieOver) document.removeEventListener('pointerover', this._onPieOver);
+    if (this._onPieClick) document.removeEventListener('click', this._onPieClick);
     if (this._toastTimer) clearTimeout(this._toastTimer);
     if (this._shareTimer) clearTimeout(this._shareTimer);
     if (this._archiveTimer) clearTimeout(this._archiveTimer);

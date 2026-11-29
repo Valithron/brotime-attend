@@ -329,10 +329,83 @@ class Component extends DCLogic {
     this._onRaceLeave = () => {
       activePlot = null;
       hideScrub();
+      if (hoveredPieWrap) {
+        applyPieState(hoveredPieWrap, hoveredPieWrap._pinnedPie || null);
+        hoveredPieWrap = null;
+      }
     };
     document.addEventListener('pointermove', this._onRaceMove);
     document.addEventListener('pointerdown', this._onRaceDown);
     document.addEventListener('mouseleave', this._onRaceLeave);
+
+    /* Interactive hover & tap spotlighting on Member Category Donut */
+    const applyPieState = (wrap, key) => {
+      if (!wrap) return;
+      const slices = wrap.querySelectorAll('[data-pie-slice]');
+      const rows = wrap.querySelectorAll('[data-pie-row]');
+      const center = wrap.querySelector('[data-pie-center]');
+      const cIcon = wrap.querySelector('[data-pie-c-icon] use');
+      const cVal = wrap.querySelector('[data-pie-c-val]');
+      const cSub = wrap.querySelector('[data-pie-c-sub]');
+      if (!key) {
+        slices.forEach((el) => { el.classList.remove('active', 'dim'); });
+        rows.forEach((el) => { el.classList.remove('active'); });
+        if (center) center.classList.remove('is-active');
+        if (cVal) cVal.textContent = wrap.getAttribute('data-pie-total') || '';
+        if (cSub) cSub.textContent = 'nights';
+        return;
+      }
+      let metaEl = null;
+      rows.forEach((el) => {
+        const hit = el.getAttribute('data-pie-row') === key;
+        el.classList.toggle('active', hit);
+        if (hit) metaEl = el;
+      });
+      slices.forEach((el) => {
+        const hit = el.getAttribute('data-pie-slice') === key;
+        el.classList.toggle('active', hit);
+        el.classList.toggle('dim', !hit);
+        if (hit && !metaEl) metaEl = el.querySelector('[data-pie-cat]');
+      });
+      if (center && metaEl) {
+        const icon = metaEl.getAttribute('data-pie-icon') || 'i-cat-ot';
+        if (cIcon) cIcon.setAttribute('href', '#' + icon);
+        if (cVal) cVal.textContent = metaEl.getAttribute('data-pie-pct') || '';
+        if (cSub) cSub.textContent = metaEl.getAttribute('data-pie-frac') || '';
+        center.classList.add('is-active');
+      }
+    };
+    let hoveredPieWrap = null;
+    this._onPieOver = (e) => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      const item = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-pie-cat]') : null;
+      const wrap = item ? item.closest('[data-pie-wrap]') : null;
+      if (wrap && item) {
+        hoveredPieWrap = wrap;
+        applyPieState(wrap, item.getAttribute('data-pie-cat'));
+      } else if (hoveredPieWrap && (!e.target || typeof e.target.closest !== 'function' || !e.target.closest('[data-pie-wrap]'))) {
+        applyPieState(hoveredPieWrap, hoveredPieWrap._pinnedPie || null);
+        hoveredPieWrap = null;
+      }
+    };
+    this._onPieClick = (e) => {
+      const item = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-pie-cat]') : null;
+      const wrap = item ? item.closest('[data-pie-wrap]') : null;
+      if (wrap && item) {
+        const key = item.getAttribute('data-pie-cat');
+        wrap._pinnedPie = wrap._pinnedPie === key ? null : key;
+        applyPieState(wrap, wrap._pinnedPie);
+        return;
+      }
+      document.querySelectorAll('[data-pie-wrap]').forEach((w) => {
+        if (w._pinnedPie) {
+          w._pinnedPie = null;
+          applyPieState(w, null);
+        }
+      });
+    };
+    document.addEventListener('pointerover', this._onPieOver);
+    document.addEventListener('click', this._onPieClick);
     const snap = () => snapshotOf(buildContext(this.state));
     this._api = {
       actions: Object.keys(ACTIONS).concat(['copyWeeklyRecap', 'selectShareFallback', 'openPinModal', 'closePinModal', 'submitPin', 'lockEditing']),
@@ -513,6 +586,8 @@ class Component extends DCLogic {
     if (this._onRaceMove) document.removeEventListener('pointermove', this._onRaceMove);
     if (this._onRaceDown) document.removeEventListener('pointerdown', this._onRaceDown);
     if (this._onRaceLeave) document.removeEventListener('mouseleave', this._onRaceLeave);
+    if (this._onPieOver) document.removeEventListener('pointerover', this._onPieOver);
+    if (this._onPieClick) document.removeEventListener('click', this._onPieClick);
     if (this._toastTimer) clearTimeout(this._toastTimer);
     if (this._shareTimer) clearTimeout(this._shareTimer);
     if (this._archiveTimer) clearTimeout(this._archiveTimer);
