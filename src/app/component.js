@@ -139,8 +139,8 @@ class Component extends DCLogic {
 
   async copyWeeklyRecap(payload) {
     if (this.state.dataRefreshing) { this.showToast('Attendance is updating. Try again shortly.', false); return; }
-    const selected = payload && payload.id != null ? eventForShare(this.state, payload.id, payload.archive) : null;
-    const selectedSeason = payload && payload.id != null && !payload.archive
+    const selected = payload && payload.id != null ? eventForShare(this.state, payload.id) : null;
+    const selectedSeason = payload && payload.id != null
       ? this.state.seasons.find((season) => season.sessions.some((event) => event.id === payload.id))
       : null;
     const share = payload && payload.id != null ? {
@@ -261,9 +261,6 @@ class Component extends DCLogic {
         pinRequired: !!data.pinRequired,
         unlocked: data.unlocked !== false,
         seasons: data.seasons,
-        discordMembers: data.discordMembers || [],
-        discordEvents: data.discordEvents || [],
-        discordNotes: data.discordNotes || [],
         nextId: maxId
       });
       return true;

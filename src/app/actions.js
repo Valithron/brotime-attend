@@ -78,11 +78,9 @@ const ACTIONS = {
     return { patch: { seasons: seasons, nextId: S.nextId + 1, viewId: null, view: 'board', menu: null, confirmNew: false, form: blankForm(S.today) }, toast: { text: year + ' started' } };
   },
   openMember: (S, p) => ({ patch: { view: 'member', memberId: p.id, menu: null } }),
-  openGathering: (S, p) => ({ patch: { view: 'history', historyMode: 'live', openId: p.id, histFilter: 'all' } }),
+  openGathering: (S, p) => ({ patch: { view: 'history', openId: p.id, histFilter: 'all' } }),
   toggleGathering: (S, p) => ({ patch: { openId: S.openId === p.id ? null : p.id } }),
-  toggleDiscordRecord: (S, p) => ({ patch: { openId: S.openId === p.id ? null : p.id } }),
   filterHistory: (S, p) => ({ patch: { histFilter: S.histFilter === p.id ? 'all' : p.id } }),
-  setHistoryMode: (S, p) => ({ patch: { historyMode: p.mode, histFilter: 'all', openId: null } }),
   filterLedger: (S, p) => ({ patch: { ledgerFilter: p.key } }),
 
   setField: (S, p) => ({ patch: { form: applyActivityField(S.form, p.field, p.value, S.seasons) } }),

@@ -19,10 +19,8 @@
    DATA SHAPES
      Season   { id, name, closed, imported, sessions:[Session], paid:{memberId:[isoDate]} }
      Session  { id:number, date:'YYYY-MM-DD', activity, game, location, notes, att:{memberId:boolean}, attendanceComplete:boolean }
-     Discord  { date, activity, game, location, attendance:{memberId:{status,strikes,beerMarkers}} }
-   State    { seasons, viewId|null, view, memberId, histFilter, historyMode,
-                ledgerFilter, discordMembers, discordEvents, discordNotes,
-                openId, menu, confirmNew, confirmDel, toast,
+   State    { seasons, viewId|null, view, memberId, histFilter,
+                ledgerFilter, openId, menu, confirmNew, confirmDel, toast,
                 form, nextId, today }
      view     'board' | 'member' | 'record' | 'ledger' | 'history'
 
@@ -59,7 +57,7 @@
        closeMenu               pickSeason {id|null}    askNewSeason
        cancelNewSeason         startSeason
        openMember {id}         openGathering {id}      toggleGathering {id}
-       filterHistory {id}      setHistoryMode {mode}   filterLedger {key}
+       filterHistory {id}      filterLedger {key}
        setField {field,value}
        setAttendance {id,value:boolean}                setAllAttendance {value}
        startEdit {id}          cancelEdit              saveGathering

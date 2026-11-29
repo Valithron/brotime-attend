@@ -261,8 +261,6 @@ button{cursor:pointer;background:none;border:0;padding:0;text-align:left}
 .menu .pair button{justify-content:center}
 .archive-intro{margin:12px 0 18px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--s1);color:var(--mu);line-height:1.5}
 .archive-intro b{color:var(--tx);font:700 20px var(--f-disp)}
-.archive-note-tag{padding:5px 9px;border:1px solid var(--line-2);border-radius:99px;color:var(--mu);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
-.archive-count{color:var(--mu);font-size:12px;white-space:nowrap}
 .rc.unknown{border:1px dashed var(--line-2);color:var(--mu)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--s2);display:inline-flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap}
@@ -384,18 +382,7 @@ button.mx-label:hover{color:var(--am-lt)}
 .dot{position:absolute;left:-27px;top:24px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:2px solid var(--line-2)}
 .dot.full{background:var(--am);border-color:var(--am)}
 .dot.beer{background:var(--co);border-color:var(--co)}
-.dot.archive-note{background:var(--s3);border-color:var(--am)}
-.dot.archive-event{background:var(--am);border-color:var(--am)}
 .detail{border-top:1px solid var(--line);padding:14px 16px;display:flex;flex-direction:column;gap:12px}
-.discord-row{align-items:center}
-.discord-meta{color:var(--mu);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
-.discord-attendance{display:flex;flex-direction:column;gap:6px}
-.discord-person{display:grid;grid-template-columns:minmax(100px,1fr) minmax(80px,.8fr) minmax(150px,1.2fr) minmax(120px,1fr);align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--s2);font-size:13px}
-.discord-person .nm{font-weight:700}
-.discord-person.gone .discord-state{color:var(--mu)}
-.discord-person.unknown .discord-state{color:var(--am)}
-.discord-strikes,.discord-beer{color:var(--mu)}
-.discord-detail .note{overflow-wrap:anywhere}
 .eff{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .eff .nm{font:700 20px var(--f-disp);text-transform:uppercase;letter-spacing:.04em;min-width:96px}
 .pips{display:inline-flex;gap:6px;align-items:center}
@@ -569,9 +556,6 @@ button.mx-label:hover{color:var(--am-lt)}
   .ring{width:112px;height:112px}
   .ring-pct{font-size:28px}
   .row-head{gap:12px;padding:12px}
-  .discord-person{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 10px}
-  .discord-person .nm{grid-column:1/-1}
-  .discord-row .archive-count{flex:1 1 100%}
 }
 @media (max-width:400px){
   :root{--gh:72px}
@@ -1152,139 +1136,70 @@ button.mx-label:hover{color:var(--am-lt)}
     <!-- ============ HISTORY ============ -->
     <sc-if value="{{isHistory}}" hint-placeholder-val="{{ false }}">
       <section class="page narrow" data-view-root="history" aria-label="History">
-        <div class="chips" role="group" aria-label="History source">
-          <sc-for list="{{historyModes}}" as="m" hint-placeholder-count="2">
-            <button class="chip {{m.cls}}" sc-camel-on-click="{{m.pick}}" aria-pressed="{{m.on}}" data-action="history-mode" data-mode="{{m.key}}">{{m.label}}</button>
+        <div class="chips">
+          <sc-for list="{{histFilters}}" as="f" hint-placeholder-count="6">
+            <button class="chip {{f.cls}}" sc-camel-on-click="{{f.pick}}" aria-label="{{f.aria}}" aria-pressed="{{f.on}}" data-action="filter-history" data-filter="{{f.key}}">
+              <sc-if value="{{f.hasAvatar}}" hint-placeholder-val="{{ false }}"><span class="avatar gone">{{f.initial}}</span></sc-if>
+              {{f.label}}
+            </button>
           </sc-for>
         </div>
-        <sc-if value="{{showLiveHistory}}" hint-placeholder-val="{{ true }}">
-          <div class="chips">
-            <sc-for list="{{histFilters}}" as="f" hint-placeholder-count="6">
-              <button class="chip {{f.cls}}" sc-camel-on-click="{{f.pick}}" aria-label="{{f.aria}}" aria-pressed="{{f.on}}" data-action="filter-history" data-filter="{{f.key}}">
-                <sc-if value="{{f.hasAvatar}}" hint-placeholder-val="{{ false }}"><span class="avatar gone">{{f.initial}}</span></sc-if>
-                {{f.label}}
-              </button>
-            </sc-for>
-          </div>
-          <div class="tl">
-            <sc-for list="{{history}}" as="r" hint-placeholder-count="5">
-              <sc-if value="{{r.isHead}}" hint-placeholder-val="{{ false }}"><h3 class="mhd">{{r.label}}</h3></sc-if>
-              <sc-if value="{{r.isRow}}" hint-placeholder-val="{{ true }}">
-                <div class="tl-item {{r.rowCls}}" data-gathering="{{r.id}}" data-open="{{r.open}}">
-                  <span class="dot {{r.dotCls}}" aria-hidden="true"></span>
-                  <button class="row-head" sc-camel-on-click="{{r.toggle}}" aria-expanded="{{r.open}}" aria-label="{{r.aria}}" data-action="toggle-gathering" data-gathering="{{r.id}}">
-                    <span class="date"><span class="d">{{r.d}}</span><span class="mo">{{r.mo}}</span></span>
-                    <span class="row-main">
-                      <span class="act">{{r.activity}}</span>
-                      <sc-if value="{{r.hasEventMeta}}" hint-placeholder-val="{{ false }}"><span class="act-meta">{{r.eventMeta}}</span></sc-if>
-                    </span>
-                    <span class="rcs" aria-hidden="true">
-                      <sc-for list="{{r.chips}}" as="c" hint-placeholder-count="5"><span class="rc {{c.cls}}" title="{{c.tip}}">{{c.initial}}</span></sc-for>
-                    </span>
-                  </button>
+        <div class="tl">
+          <sc-for list="{{history}}" as="r" hint-placeholder-count="5">
+            <sc-if value="{{r.isHead}}" hint-placeholder-val="{{ false }}"><h3 class="mhd">{{r.label}}</h3></sc-if>
+            <sc-if value="{{r.isRow}}" hint-placeholder-val="{{ true }}">
+              <div class="tl-item {{r.rowCls}}" data-gathering="{{r.id}}" data-open="{{r.open}}">
+                <span class="dot {{r.dotCls}}" aria-hidden="true"></span>
+                <button class="row-head" sc-camel-on-click="{{r.toggle}}" aria-expanded="{{r.open}}" aria-label="{{r.aria}}" data-action="toggle-gathering" data-gathering="{{r.id}}">
+                  <span class="date"><span class="d">{{r.d}}</span><span class="mo">{{r.mo}}</span></span>
+                  <span class="row-main">
+                    <span class="act">{{r.activity}}</span>
+                    <sc-if value="{{r.hasEventMeta}}" hint-placeholder-val="{{ false }}"><span class="act-meta">{{r.eventMeta}}</span></sc-if>
+                  </span>
+                  <span class="rcs" aria-hidden="true">
+                    <sc-for list="{{r.chips}}" as="c" hint-placeholder-count="5"><span class="rc {{c.cls}}" title="{{c.tip}}">{{c.initial}}</span></sc-for>
+                  </span>
+                </button>
 
-                    <div class="event-share">
-                      <button class="btn" sc-camel-on-click="{{r.copyRecap}}" disabled="{{r.recapDisabled}}" data-action="copy-event-recap" data-gathering="{{r.id}}">{{r.recapLabel}}</button>
-                      <sc-if value="{{r.recapBlocked}}"><span class="share-blocked">Complete attendance before sharing.</span></sc-if>
-                      <sc-if value="{{r.recapFallback}}"><textarea class="share-fallback" data-share-fallback readonly value="{{r.recapText}}" sc-camel-on-focus="{{r.selectRecap}}" aria-label="Event recap for manual copying"></textarea></sc-if>
-                    </div>
-                  <sc-if value="{{r.open}}" hint-placeholder-val="{{ false }}">
-                    <div class="detail">
-                      <sc-for list="{{r.effects}}" as="e" hint-placeholder-count="0">
-                        <div class="eff" data-member="{{e.id}}" aria-label="{{e.aria}}">
-                          <span class="nm">{{e.name}}</span>
-                          <sc-if value="{{e.showPips}}" hint-placeholder-val="{{ true }}">
-                            <span class="pips" aria-hidden="true">
-                              <sc-for list="{{e.pips}}" as="p" hint-placeholder-count="5"><span class="pip {{p.cls}}"></span></sc-for>
-                            </span>
-                          </sc-if>
-                          <sc-if value="{{e.beer}}" hint-placeholder-val="{{ false }}"><span class="pint" aria-hidden="true"><svg><use href="#i-pint"></use></svg></span></sc-if>
-                        </div>
-                      </sc-for>
-                      <sc-if value="{{r.hasNotes}}" hint-placeholder-val="{{ false }}"><div class="note">{{r.notes}}</div></sc-if>
-                      <sc-if value="{{r.canEdit}}" hint-placeholder-val="{{ false }}">
-                        <div class="actions">
-                          <button class="btn" sc-camel-on-click="{{r.edit}}" data-action="edit-gathering" data-gathering="{{r.id}}">
-                            <svg class="i" aria-hidden="true"><use href="#i-edit"></use></svg>
-                            Edit
-                          </button>
-                        </div>
-                      </sc-if>
-                    </div>
-                  </sc-if>
-                </div>
-              </sc-if>
-            </sc-for>
-            <sc-if value="{{historyEmpty}}" hint-placeholder-val="{{ false }}">
-              <div class="empty">
-                <svg class="i" aria-hidden="true"><use href="#i-cal"></use></svg>
-                <sc-if value="{{canEdit}}" hint-placeholder-val="{{ true }}"><button class="btn pri big" sc-camel-on-click="{{goRecord}}" data-action="nav" data-target="record">Record gathering</button></sc-if>
+                  <div class="event-share">
+                    <button class="btn" sc-camel-on-click="{{r.copyRecap}}" disabled="{{r.recapDisabled}}" data-action="copy-event-recap" data-gathering="{{r.id}}">{{r.recapLabel}}</button>
+                    <sc-if value="{{r.recapBlocked}}"><span class="share-blocked">Complete attendance before sharing.</span></sc-if>
+                    <sc-if value="{{r.recapFallback}}"><textarea class="share-fallback" data-share-fallback readonly value="{{r.recapText}}" sc-camel-on-focus="{{r.selectRecap}}" aria-label="Event recap for manual copying"></textarea></sc-if>
+                  </div>
+                <sc-if value="{{r.open}}" hint-placeholder-val="{{ false }}">
+                  <div class="detail">
+                    <sc-for list="{{r.effects}}" as="e" hint-placeholder-count="0">
+                      <div class="eff" data-member="{{e.id}}" aria-label="{{e.aria}}">
+                        <span class="nm">{{e.name}}</span>
+                        <sc-if value="{{e.showPips}}" hint-placeholder-val="{{ true }}">
+                          <span class="pips" aria-hidden="true">
+                            <sc-for list="{{e.pips}}" as="p" hint-placeholder-count="5"><span class="pip {{p.cls}}"></span></sc-for>
+                          </span>
+                        </sc-if>
+                        <sc-if value="{{e.beer}}" hint-placeholder-val="{{ false }}"><span class="pint" aria-hidden="true"><svg><use href="#i-pint"></use></svg></span></sc-if>
+                      </div>
+                    </sc-for>
+                    <sc-if value="{{r.hasNotes}}" hint-placeholder-val="{{ false }}"><div class="note">{{r.notes}}</div></sc-if>
+                    <sc-if value="{{r.canEdit}}" hint-placeholder-val="{{ false }}">
+                      <div class="actions">
+                        <button class="btn" sc-camel-on-click="{{r.edit}}" data-action="edit-gathering" data-gathering="{{r.id}}">
+                          <svg class="i" aria-hidden="true"><use href="#i-edit"></use></svg>
+                          Edit
+                        </button>
+                      </div>
+                    </sc-if>
+                  </div>
+                </sc-if>
               </div>
             </sc-if>
-          </div>
-        </sc-if>
-        <sc-if value="{{showDiscordHistory}}" hint-placeholder-val="{{ false }}">
-          <div class="archive-intro"><b>{{discordCount}}</b> parsed gatherings. Attendance is reconstructed from consecutive strike snapshots where possible. Original strike and beer markers are kept with each record; unknown attendance and inferred dates are labeled.</div>
-          <div class="tl discord-tl" aria-label="Parsed Discord gathering records">
-            <sc-for list="{{discordHistory}}" as="r" hint-placeholder-count="8">
-              <sc-if value="{{r.isHead}}" hint-placeholder-val="{{ false }}"><h3 class="mhd">{{r.label}}</h3></sc-if>
-              <sc-if value="{{r.isRow}}" hint-placeholder-val="{{ true }}">
-                <div class="tl-item discord-item {{r.rowCls}}" data-discord-record="{{r.id}}">
-                  <span class="dot {{r.dotCls}}" aria-hidden="true"></span>
-                  <button class="row-head discord-row" sc-camel-on-click="{{r.toggle}}" aria-expanded="{{r.open}}" aria-label="{{r.aria}}" data-action="toggle-discord-record" data-record="{{r.id}}">
-                    <span class="date"><span class="d">{{r.day}}</span><span class="mo">{{r.month}}</span></span>
-                    <span class="row-main">
-                      <span class="act">{{r.title}}</span>
-                      <sc-if value="{{r.hasEventMeta}}" hint-placeholder-val="{{ false }}"><span class="act-meta">{{r.eventMeta}}</span></sc-if>
-                      <sc-if value="{{r.isNote}}" hint-placeholder-val="{{ false }}"><span class="act-meta">{{r.meta}}</span></sc-if>
-                      <sc-if value="{{r.isNote}}" hint-placeholder-val="{{ false }}"><span class="act-meta">{{r.sourcePostedAt}}</span></sc-if>
-                    </span>
-                    <sc-if value="{{r.isNote}}" hint-placeholder-val="{{ false }}">
-                      <span class="archive-note-tag">Note</span>
-                    </sc-if>
-                    <sc-if value="{{r.isEvent}}" hint-placeholder-val="{{ false }}">
-                      <span class="rcs" aria-hidden="true">
-                        <sc-for list="{{r.chips}}" as="c" hint-placeholder-count="6"><span class="rc {{c.cls}}" title="{{c.tip}}">{{c.initial}}</span></sc-for>
-                      </span>
-                    </sc-if>
-                    <sc-if value="{{r.isEvent}}" hint-placeholder-val="{{ false }}"><span class="archive-count">{{r.countText}}</span></sc-if>
-                  </button>
-                  <sc-if value="{{r.isEvent}}">
-                    <div class="event-share">
-                      <button class="btn" sc-camel-on-click="{{r.copyRecap}}" disabled="{{r.recapDisabled}}" data-action="copy-event-recap" data-gathering="{{r.id}}">{{r.recapLabel}}</button>
-                      <sc-if value="{{r.recapBlocked}}"><span class="share-blocked">Complete attendance before sharing.</span></sc-if>
-                      <sc-if value="{{r.recapFallback}}"><textarea class="share-fallback" data-share-fallback readonly value="{{r.recapText}}" sc-camel-on-focus="{{r.selectRecap}}" aria-label="Event recap for manual copying"></textarea></sc-if>
-                    </div>
-                  </sc-if>
-                  <sc-if value="{{r.open}}" hint-placeholder-val="{{ false }}">
-                    <div class="detail discord-detail">
-                      <sc-if value="{{r.isEvent}}" hint-placeholder-val="{{ false }}">
-                        <div class="discord-meta">{{r.confidence}}<sc-if value="{{r.sourcePostedAt}}" hint-placeholder-val="{{ false }}"> · Discord post {{r.sourcePostedAt}}</sc-if></div>
-                      </sc-if>
-                      <sc-if value="{{r.isNote}}" hint-placeholder-val="{{ false }}">
-                        <sc-if value="{{r.sourcePostedAt}}" hint-placeholder-val="{{ false }}">
-                          <div class="discord-meta">Discord post {{r.sourcePostedAt}}</div>
-                        </sc-if>
-                      </sc-if>
-                      <div class="discord-attendance">
-                        <sc-for list="{{r.members}}" as="m" hint-placeholder-count="6">
-                          <div class="discord-person {{m.cls}}" data-member="{{m.id}}">
-                            <span class="nm">{{m.name}}</span>
-                            <span class="discord-state">{{m.statusText}}</span>
-                            <span class="discord-strikes">{{m.strikesText}}</span>
-                            <span class="discord-beer">{{m.beerText}}</span>
-                          </div>
-                        </sc-for>
-                      </div>
-                      <sc-if value="{{r.hasSourceNote}}" hint-placeholder-val="{{ false }}"><div class="note">{{r.sourceNote}}</div></sc-if>
-                    </div>
-                  </sc-if>
-                </div>
-              </sc-if>
-            </sc-for>
-            <sc-if value="{{discordHistoryEmpty}}" hint-placeholder-val="{{ false }}"><div class="empty">No parsed Discord records are loaded yet.</div></sc-if>
-          </div>
-        </sc-if>
+          </sc-for>
+          <sc-if value="{{historyEmpty}}" hint-placeholder-val="{{ false }}">
+            <div class="empty">
+              <svg class="i" aria-hidden="true"><use href="#i-cal"></use></svg>
+              <sc-if value="{{canEdit}}" hint-placeholder-val="{{ true }}"><button class="btn pri big" sc-camel-on-click="{{goRecord}}" data-action="nav" data-target="record">Record gathering</button></sc-if>
+            </div>
+          </sc-if>
+        </div>
       </section>
     </sc-if>
 
@@ -1471,10 +1386,8 @@ button.mx-label:hover{color:var(--am-lt)}
    DATA SHAPES
      Season   { id, name, closed, imported, sessions:[Session], paid:{memberId:[isoDate]} }
      Session  { id:number, date:'YYYY-MM-DD', activity, game, location, notes, att:{memberId:boolean}, attendanceComplete:boolean }
-     Discord  { date, activity, game, location, attendance:{memberId:{status,strikes,beerMarkers}} }
-   State    { seasons, viewId|null, view, memberId, histFilter, historyMode,
-                ledgerFilter, discordMembers, discordEvents, discordNotes,
-                openId, menu, confirmNew, confirmDel, toast,
+   State    { seasons, viewId|null, view, memberId, histFilter,
+                ledgerFilter, openId, menu, confirmNew, confirmDel, toast,
                 form, nextId, today }
      view     'board' | 'member' | 'record' | 'ledger' | 'history'
 
@@ -1511,7 +1424,7 @@ button.mx-label:hover{color:var(--am-lt)}
        closeMenu               pickSeason {id|null}    askNewSeason
        cancelNewSeason         startSeason
        openMember {id}         openGathering {id}      toggleGathering {id}
-       filterHistory {id}      setHistoryMode {mode}   filterLedger {key}
+       filterHistory {id}      filterLedger {key}
        setField {field,value}
        setAttendance {id,value:boolean}                setAllAttendance {value}
        startEdit {id}          cancelEdit              saveGathering
@@ -2013,9 +1926,8 @@ function initialState(demo) {
   const today = isoToday();
   return {
     seasons: demo ? demoSeasons() : [emptySeason('cur', String(new Date().getFullYear()))],
-    discordMembers: [], discordEvents: [], discordNotes: [],
     viewId: null, view: 'board', boardMode: 'overview', showAlumni: false, memberId: 's',
-    histFilter: 'all', historyMode: 'live', ledgerFilter: 'owed', openId: null, menu: null,
+    histFilter: 'all', ledgerFilter: 'owed', openId: null, menu: null,
     confirmNew: false, confirmDel: false, toast: null,
     share: { status: 'idle', text: '', error: '', id: null },
     pinRequired: false, unlocked: true,
@@ -2105,11 +2017,9 @@ const ACTIONS = {
     return { patch: { seasons: seasons, nextId: S.nextId + 1, viewId: null, view: 'board', menu: null, confirmNew: false, form: blankForm(S.today) }, toast: { text: year + ' started' } };
   },
   openMember: (S, p) => ({ patch: { view: 'member', memberId: p.id, menu: null } }),
-  openGathering: (S, p) => ({ patch: { view: 'history', historyMode: 'live', openId: p.id, histFilter: 'all' } }),
+  openGathering: (S, p) => ({ patch: { view: 'history', openId: p.id, histFilter: 'all' } }),
   toggleGathering: (S, p) => ({ patch: { openId: S.openId === p.id ? null : p.id } }),
-  toggleDiscordRecord: (S, p) => ({ patch: { openId: S.openId === p.id ? null : p.id } }),
   filterHistory: (S, p) => ({ patch: { histFilter: S.histFilter === p.id ? 'all' : p.id } }),
-  setHistoryMode: (S, p) => ({ patch: { historyMode: p.mode, histFilter: 'all', openId: null } }),
   filterLedger: (S, p) => ({ patch: { ledgerFilter: p.key } }),
 
   setField: (S, p) => ({ patch: { form: applyActivityField(S.form, p.field, p.value, S.seasons) } }),
@@ -2222,23 +2132,16 @@ function shareDate(iso) {
   return SHARE_MONTHS[month - 1] + ' ' + day + ', ' + parts[0];
 }
 
-function eventForShare(S, id, archive) {
-  if (!archive) return S.seasons.flatMap((season) => season.sessions).find((event) => event.id === id);
-  const event = (S.discordEvents || []).find((event) => event.id === id);
-  if (!event) return null;
-  const att = Object.fromEntries(MEMBERS.map((member) => {
-    const status = event.attendance && event.attendance[member.id] && event.attendance[member.id].status;
-    return [member.id, status === 'present' ? true : status === 'absent' ? false : undefined];
-  }));
-  return { ...event, att };
+function eventForShare(S, id) {
+  return S.seasons.flatMap((season) => season.sessions).find((event) => event.id === id) || null;
 }
 
-function eventShareView(S, id, archive, bind) {
-  const session = eventForShare(S, id, archive);
+function eventShareView(S, id, _archive, bind) {
+  const session = eventForShare(S, id);
   const saved = S.share || {};
   const same = saved.id === id;
   return {
-    copyRecap: bind('copyWeeklyRecap', { id, archive }),
+    copyRecap: bind('copyWeeklyRecap', { id }),
     recapLabel: same && saved.status === 'copied' ? 'Copied' : 'Copy event recap',
     recapDisabled: !shareAttendanceComplete(session),
     recapBlocked: !shareAttendanceComplete(session),
@@ -2857,7 +2760,6 @@ const SELECTORS = {
   history(ctx, bind) {
     const hf = ctx.S.histFilter;
     const rows = [...ctx.C.rows].reverse().filter((r) => hf === 'all' || r.s.att[hf] === false);
-    const historyMode = ctx.S.historyMode || 'live';
     const history = [];
     let month = '';
     rows.forEach((r) => {
@@ -2870,88 +2772,7 @@ const SELECTORS = {
     });
     const histFilters = [{ key: 'all', label: 'All', aria: 'All gatherings', on: hf === 'all', hasAvatar: false, initial: '', cls: hf === 'all' ? 'on' : '', pick: bind('filterHistory', { id: 'all' }) }]
       .concat(ctx.memberList.map((m) => ({ key: m.id, label: m.name, aria: m.name + ', gatherings missed', on: hf === m.id, hasAvatar: true, initial: m.name[0], cls: hf === m.id ? 'on' : '', pick: bind('filterHistory', { id: m.id }) })));
-    const archiveMembers = [...(ctx.S.discordMembers || [])].sort((a, b) => a.name.localeCompare(b.name));
-    const archiveRows = [];
-    const entries = [
-      ...(ctx.S.discordEvents || []).map((event) => ({ kind: 'event', date: event.date, id: event.id, event: event })),
-      ...(ctx.S.discordNotes || []).map((note) => ({ kind: 'note', date: note.date, id: 'note-' + note.id, note: note }))
-    ].sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)));
-    let archiveYear = '';
-    const confidenceLabel = (value) => ({
-      explicit: 'Date stated in Discord',
-      'post-date': 'Date taken from Discord post',
-      'inferred-weekly': 'Date inferred from weekly update',
-      'inferred-post-date': 'Date inferred from update',
-      'source-order-conflict': 'Source order conflicts with event date',
-      'source-date-conflict': 'Event date conflicts with post timestamp'
-    }[value] || 'Date source unclear');
-    entries.forEach((entry) => {
-      const year = entry.date.slice(0, 4);
-      if (year !== archiveYear) {
-        archiveYear = year;
-        archiveRows.push({ isHead: true, isRow: false, label: year, id: 0 });
-      }
-      if (entry.kind === 'note') {
-        const note = entry.note;
-        const noteDate = fmtDate(note.date);
-        const noteMembers = archiveMembers.map((m) => {
-          const tally = note.tallies && note.tallies[m.id];
-          return {
-            id: m.id, name: m.name, statusText: 'Starting balance', strikesText: tally ? tally.strikes + ' strikes' : 'No tally',
-            beerText: tally && tally.beerMarkers ? tally.beerMarkers : 'No beer marker in source'
-          };
-        }).filter((m) => note.tallies && note.tallies[m.id]);
-        archiveRows.push({
-          isHead: false, isRow: true, isNote: true, isEvent: false, id: entry.id, open: ctx.S.openId === entry.id,
-          rowCls: ctx.S.openId === entry.id ? 'open' : '', dotCls: 'archive-note',
-          day: noteDate.d, month: noteDate.mo, date: noteDate.when, title: note.type === 'baseline' ? 'Starting tally' : (note.type === 'status' ? 'Status note' : 'Discord note'),
-          meta: note.text, sourcePostedAt: note.sourcePostedAt || '', confidence: '', chips: [], members: noteMembers,
-          hasMembers: noteMembers.length > 0, hasSourceNote: false, sourceNote: '',
-          toggle: bind('toggleDiscordRecord', { id: entry.id }), aria: note.type + ', ' + fmtDate(note.date).when + ', ' + note.text
-        });
-        return;
-      }
-      const event = entry.event;
-      const eventDate = fmtDate(event.date);
-      const states = archiveMembers.map((member) => {
-        const status = event.attendance && event.attendance[member.id] ? event.attendance[member.id].status : 'unknown';
-        const source = event.attendance && event.attendance[member.id] ? event.attendance[member.id] : {};
-        const statusText = status === 'present' ? 'Present' : (status === 'absent' ? 'Absent' : 'Unknown');
-        return {
-          id: member.id, name: member.name, initial: member.name[0], status: status,
-          statusText: statusText, cls: status === 'present' ? 'here' : (status === 'absent' ? 'gone' : 'unknown'),
-          strikesText: source.strikes == null ? 'No tally in source' : source.strikes + ' strikes after event',
-          beerText: source.beerMarkers || 'No beer marker in source snapshot',
-          tip: member.name + ': ' + statusText + (source.strikes == null ? '' : ', ' + source.strikes + ' strikes') + (source.beerMarkers ? ', ' + source.beerMarkers : '')
-        };
-      });
-      const presentCount = states.filter((m) => m.status === 'present').length;
-      const absentCount = states.filter((m) => m.status === 'absent').length;
-      const unknownCount = states.filter((m) => m.status === 'unknown').length;
-      const title = formatSessionTitle(event);
-      const metaPart = formatSessionMeta(event);
-      const eventMeta = [title, metaPart].filter(Boolean).join(' · ');
-      archiveRows.push({
-        ...eventShareView(ctx.S, event.id, true, bind),
-        isHead: false, isRow: true, isNote: false, isEvent: true, id: event.id, open: ctx.S.openId === event.id,
-        rowCls: ctx.S.openId === event.id ? 'open' : '', dotCls: 'archive-event',
-        day: eventDate.d, month: eventDate.mo, date: eventDate.when, title: event.title, eventMeta: eventMeta, hasEventMeta: !!eventMeta,
-        countText: presentCount + ' present · ' + absentCount + ' absent' + (unknownCount ? ' · ' + unknownCount + ' unknown' : ''),
-        confidence: confidenceLabel(event.dateConfidence), sourcePostedAt: event.sourcePostedAt || '',
-        chips: states.map((m) => ({ initial: m.initial, cls: m.cls, tip: m.tip })),
-        members: states, hasMembers: states.length > 0, hasSourceNote: !!event.sourceNote, sourceNote: event.sourceNote || '',
-        toggle: bind('toggleDiscordRecord', { id: event.id }),
-        aria: event.title + ', ' + fmtDate(event.date).when + ', ' + presentCount + ' present, ' + absentCount + ' absent'
-      });
-    });
     return {
-      historyModes: [
-        { key: 'live', label: 'Gatherings', cls: historyMode === 'live' ? 'on' : '', on: historyMode === 'live', pick: bind('setHistoryMode', { mode: 'live' }) },
-        { key: 'discord', label: 'Discord records', cls: historyMode === 'discord' ? 'on' : '', on: historyMode === 'discord', pick: bind('setHistoryMode', { mode: 'discord' }) }
-      ],
-      showLiveHistory: historyMode === 'live', showDiscordHistory: historyMode === 'discord',
-      discordHistory: archiveRows, discordHistoryEmpty: (ctx.S.discordEvents || []).length === 0 && (ctx.S.discordNotes || []).length === 0,
-      discordCount: (ctx.S.discordEvents || []).length,
       histFilters: histFilters, history: history, historyEmpty: rows.length === 0
     };
   },
@@ -3199,8 +3020,8 @@ class Component extends DCLogic {
 
   async copyWeeklyRecap(payload) {
     if (this.state.dataRefreshing) { this.showToast('Attendance is updating. Try again shortly.', false); return; }
-    const selected = payload && payload.id != null ? eventForShare(this.state, payload.id, payload.archive) : null;
-    const selectedSeason = payload && payload.id != null && !payload.archive
+    const selected = payload && payload.id != null ? eventForShare(this.state, payload.id) : null;
+    const selectedSeason = payload && payload.id != null
       ? this.state.seasons.find((season) => season.sessions.some((event) => event.id === payload.id))
       : null;
     const share = payload && payload.id != null ? {
@@ -3321,9 +3142,6 @@ class Component extends DCLogic {
         pinRequired: !!data.pinRequired,
         unlocked: data.unlocked !== false,
         seasons: data.seasons,
-        discordMembers: data.discordMembers || [],
-        discordEvents: data.discordEvents || [],
-        discordNotes: data.discordNotes || [],
         nextId: maxId
       });
       return true;

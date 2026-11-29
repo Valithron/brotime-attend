@@ -72,12 +72,10 @@ test("people-facing views use one alphabetical member order", () => {
   const context = makeContext();
   const state = context.initialState(false);
   state.today = "2026-10-24";
-  state.seasons = [{ id: 1, name: "2026", closed: false, imported: false, sessions: [session(5)], paid: { s: [], a: [], j: [], n: [], i: [] } }];
-  state.discordMembers = [
-    { id: "s", name: "Sterling" }, { id: "a", name: "Adam" }, { id: "j", name: "Julian" },
-    { id: "n", name: "Nathan" }, { id: "i", name: "Isaiah" }, { id: "john", name: "John" }
+  state.seasons = [
+    { id: 2, name: "2025", closed: true, imported: true, sessions: [session(5, "2025-01-01", { id: 20, att: { a: true, i: true, j: true, john: true, n: true, s: true } })], paid: {} },
+    { id: 1, name: "2026", closed: false, imported: false, sessions: [session(5)], paid: { s: [], a: [], j: [], n: [], i: [] } }
   ];
-  state.discordEvents = [{ id: 1, date: "2025-01-01", title: "Old gathering", activity: "Other", game: "", location: "", attendance: {} }];
   const ctx = context.buildContext(state);
   const bind = () => () => {};
   const expected = ["Adam", "Isaiah", "Julian", "Nathan", "Sterling"];
@@ -86,8 +84,10 @@ test("people-facing views use one alphabetical member order", () => {
   assert.deepEqual(Array.from(context.SelectorsForTest.record(ctx, bind).roll, (m) => m.name), expected);
   assert.deepEqual(Array.from(context.SelectorsForTest.history(ctx, bind).histFilters.slice(1), (m) => m.label), expected);
   assert.deepEqual(Array.from(context.sessionRowForTest(ctx, bind, ctx.C.rows[0]).chips, (m) => m.initial), ["A", "I", "J", "N", "S"]);
-  const archiveEvent = context.SelectorsForTest.history(ctx, bind).discordHistory.find((row) => row.isEvent);
-  assert.deepEqual(Array.from(archiveEvent.members, (m) => m.name), ["Adam", "Isaiah", "John", "Julian", "Nathan", "Sterling"]);
+
+  state.viewId = 2;
+  const histCtx = context.buildContext(state);
+  assert.deepEqual(Array.from(context.SelectorsForTest.history(histCtx, bind).histFilters.slice(1), (m) => m.label), ["Adam", "Isaiah", "John", "Julian", "Nathan", "Sterling"]);
 });
 
 test("the recap uses saved date and metadata, ignores future gatherings, and blocks incomplete attendance", () => {
@@ -202,23 +202,21 @@ test("the fallback field is bound as a selectable exact-message value", () => {
   assert.match(template, /<textarea[^>]+data-share-fallback[^>]+value="\{\{shareFallbackText\}\}"/);
 });
 
-test('sharing a History event selects its saved results and blocks unknown archived attendance', async () => {
+test('sharing a History event selects its saved results and blocks incomplete attendance', async () => {
   let copied;
   const context = makeContext({ navigator: { clipboard: { writeText: async text => { copied = text; } } } });
   const component = new context.ComponentForTest({});
   const old = session(2, '2026-09-06', { id: 10, game: 'Minecraft', location: "Adam's House" });
+  const incomplete = session(4, '2025-01-01', { id: 11, attendanceComplete: false, att: { a: undefined, i: true, j: true, n: true, s: true } });
   component.state.seasons[0].sessions = [old, session(5)];
+  component.state.seasons.unshift({ id: 2, name: '2025', closed: true, imported: true, sessions: [incomplete], paid: {} });
   await component.copyWeeklyRecap({ id: 10 });
   assert.match(copied, /^BroTime · Sep 6, 2026\nGaming · Minecraft · Adam's House/);
   assert.match(copied, /2\/5/);
   context.navigator.clipboard.writeText = async () => { throw Error('denied'); };
   await component.copyWeeklyRecap({ id: 10 });
   assert.equal(component.state.share.text, copied);
-  component.state.discordEvents = [{ ...old, id: 'archived', attendance: Object.fromEntries(ids.map(id => [id, { status: 'present' }])) }];
-  await component.copyWeeklyRecap({ id: 'archived', archive: true });
-  assert.match(component.state.share.text, /5\/5/);
-  component.state.discordEvents[0].attendance.a.status = 'unknown';
-  assert.equal(context.shareAttendanceComplete(context.eventForShare(component.state, 'archived', true)), false);
+  assert.equal(context.shareAttendanceComplete(context.eventForShare(component.state, 11)), false);
   clearTimeout(component._shareTimer);
   clearTimeout(component._toastTimer);
 });

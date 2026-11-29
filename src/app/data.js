@@ -44,9 +44,8 @@ function initialState(demo) {
   const today = isoToday();
   return {
     seasons: demo ? demoSeasons() : [emptySeason('cur', String(new Date().getFullYear()))],
-    discordMembers: [], discordEvents: [], discordNotes: [],
     viewId: null, view: 'board', boardMode: 'overview', showAlumni: false, memberId: 's',
-    histFilter: 'all', historyMode: 'live', ledgerFilter: 'owed', openId: null, menu: null,
+    histFilter: 'all', ledgerFilter: 'owed', openId: null, menu: null,
     confirmNew: false, confirmDel: false, toast: null,
     share: { status: 'idle', text: '', error: '', id: null },
     pinRequired: false, unlocked: true,
