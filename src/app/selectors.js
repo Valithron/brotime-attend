@@ -268,7 +268,210 @@ function buildBreakdownBars(map, { minCount = 1, maxItems = 12, sortByWeekday = 
   }));
 }
 
-function buildGroupTrends(ctx) {
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const RACE_COLORS = {
+  a: '#e89b3c',
+  i: '#f4eee1',
+  j: '#69a9d6',
+  n: '#e65f45',
+  s: '#86b88e',
+  john: '#b59cd6'
+};
+
+function buildContribMatrix(rows, todayIso, bind) {
+  if (!rows.length) return { hasContrib: false, monthTicks: [], years: [] };
+  const byYear = new Map();
+  rows.forEach((r) => {
+    const year = r.s.date.slice(0, 4);
+    if (!byYear.has(year)) byYear.set(year, []);
+    byYear.get(year).push(r);
+  });
+  const yearKeys = [...byYear.keys()].sort();
+  const refYear = Number(yearKeys[yearKeys.length - 1]) || 2026;
+  const refJan1 = Date.UTC(refYear, 0, 1);
+  const refDow = new Date(refJan1).getUTCDay();
+  const monthTicks = MONTH_SHORT.map((label, m) => {
+    const dayIdx = Math.floor((Date.UTC(refYear, m, 1) - refJan1) / 86400000);
+    const col = Math.floor((dayIdx + refDow) / 7) + 2;
+    return { label, col: Math.min(col, 51) };
+  });
+
+  const years = yearKeys.map((yearStr) => {
+    const yNum = Number(yearStr);
+    const jan1 = Date.UTC(yNum, 0, 1);
+    const jan1Dow = new Date(jan1).getUTCDay();
+    const weeks = Array.from({ length: 53 }, () => []);
+    byYear.get(yearStr).forEach((r) => {
+      const [y, m, d] = r.s.date.split('-').map(Number);
+      const dayIdx = Math.floor((Date.UTC(y, m - 1, d) - jan1) / 86400000);
+      const w = Math.max(0, Math.min(52, Math.floor((dayIdx + jan1Dow) / 7)));
+      weeks[w].push(r);
+    });
+    const cells = weeks.map((bucket, w) => {
+      const weekStartMs = jan1 + (w * 7 - jan1Dow) * 86400000;
+      const weekEndMs = weekStartMs + 6 * 86400000;
+      const outOfYear = weekEndMs < jan1 || weekStartMs > Date.UTC(yNum, 11, 31);
+      if (outOfYear && !bucket.length) {
+        return { key: yearStr + '-' + w, hasEvent: false, noEvent: true, cls: 'out', tip: '', go: null };
+      }
+      if (!bucket.length) {
+        const wkDate = new Date(Math.max(weekStartMs, jan1)).toISOString().slice(0, 10);
+        const isFuture = todayIso && wkDate > todayIso;
+        return { key: yearStr + '-' + w, hasEvent: false, noEvent: true, cls: isFuture ? 'future' : 'empty', tip: '', go: null };
+      }
+      const allSkipped = bucket.every((r) => {
+        const acts = sessionActivities(r.s);
+        return acts.length > 0 && acts.every((a) => a.activity.toLowerCase() === 'skipped');
+      });
+      const pSum = bucket.reduce((s, r) => s + r.present, 0);
+      const kSum = bucket.reduce((s, r) => s + r.known, 0);
+      const pct = kSum ? Math.round(pSum * 100 / kSum) : 0;
+      let cls = 'low';
+      if (allSkipped) cls = 'skip';
+      else if (kSum > 0 && pSum === kSum) cls = 'full';
+      else if (pct >= 75) cls = 'high';
+      else if (pct >= 50) cls = 'mid';
+      const latest = bucket[bucket.length - 1];
+      const tip = bucket.map((r) => {
+        const title = formatSessionTitle(r.s);
+        const meta = formatSessionMeta(r.s);
+        return fmtDate(r.s.date).when + ' · ' + title + (meta ? ' (' + meta + ')' : '') + ' · ' + r.present + '/' + r.known;
+      }).join(' / ');
+      return {
+        key: yearStr + '-' + w,
+        hasEvent: true,
+        noEvent: false,
+        cls: cls,
+        tip: tip,
+        sid: latest.s.id,
+        go: bind('openGathering', { id: latest.s.id })
+      };
+    });
+    return { year: yearStr, cells };
+  });
+
+  return { hasContrib: years.length > 0, monthTicks, years };
+}
+
+function buildSeasonRace(ctx, bind) {
+  const rows = ctx.C.rows;
+  if (rows.length < 2 || !ctx.mem.length) {
+    return { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], startLabel: '', endLabel: '', hasFocus: false };
+  }
+  const focus = ctx.S.raceFocus || null;
+  const W = 360;
+  const H = 120;
+  const PAD_T = 8;
+  const PAD_B = 8;
+  const PLOT_H = H - PAD_T - PAD_B;
+  const xOf = (i) => (rows.length > 1 ? (i / (rows.length - 1)) * W : W / 2);
+
+  const rawSeries = [];
+  let minVal = 1;
+  ctx.mem.forEach((m) => {
+    let first = -1;
+    let last = -1;
+    m.cells.forEach((c, i) => {
+      if (!c.unknown) {
+        if (first === -1) first = i;
+        last = i;
+      }
+    });
+    if (first === -1) return;
+    const pts = [];
+    for (let i = first; i <= last; i++) {
+      const v = m.series[i];
+      if (v < minVal) minVal = v;
+      pts.push({ i, v });
+    }
+    rawSeries.push({
+      id: m.id,
+      name: m.name,
+      pct: m.pct == null ? 0 : m.pct,
+      pctText: m.pctText,
+      color: RACE_COLORS[m.id] || '#f4eee1',
+      pts
+    });
+  });
+
+  if (!rawSeries.length) {
+    return { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], startLabel: '', endLabel: '', hasFocus: false };
+  }
+
+  ctx.C.groupSeries.forEach((v) => { if (v < minVal) minVal = v; });
+  const yMin = minVal >= 0.65 ? 0.5 : (minVal >= 0.4 ? 0.25 : 0);
+  const yOf = (v) => {
+    const clamped = Math.max(yMin, Math.min(1, v));
+    return PAD_T + (1 - (clamped - yMin) / (1 - yMin)) * PLOT_H;
+  };
+
+  const avgPoints = ctx.C.groupSeries.map((v, i) => xOf(i).toFixed(1) + ',' + yOf(v).toFixed(1)).join(' ');
+  const series = rawSeries.map((s) => {
+    const focused = focus === s.id;
+    const dimmed = !!focus && !focused;
+    const points = s.pts.map((p) => xOf(p.i).toFixed(1) + ',' + yOf(p.v).toFixed(1)).join(' ');
+    return {
+      id: s.id,
+      name: s.name,
+      color: s.color,
+      points: points,
+      cls: focused ? 'focus' : (dimmed ? 'dim' : '')
+    };
+  });
+
+  const minGap = rawSeries.length >= 6 ? 15 : 17;
+  const ends = rawSeries.map((s) => {
+    const lastV = s.pts[s.pts.length - 1].v;
+    return {
+      id: s.id,
+      name: s.name,
+      pct: s.pct,
+      pctText: s.pctText,
+      color: s.color,
+      top: (yOf(lastV) / H) * 100
+    };
+  }).sort((a, b) => a.top - b.top || b.pct - a.pct || a.name.localeCompare(b.name));
+
+  for (let i = 1; i < ends.length; i++) {
+    if (ends[i].top < ends[i - 1].top + minGap) ends[i].top = ends[i - 1].top + minGap;
+  }
+  if (ends.length && ends[ends.length - 1].top > 93) {
+    ends[ends.length - 1].top = 93;
+    for (let i = ends.length - 2; i >= 0; i--) {
+      if (ends[i].top > ends[i + 1].top - minGap) ends[i].top = ends[i + 1].top - minGap;
+    }
+  }
+  ends.forEach((e) => {
+    const focused = focus === e.id;
+    const dimmed = !!focus && !focused;
+    e.top = Math.max(7, Math.min(93, e.top)).toFixed(1);
+    e.focused = focused;
+    e.cls = focused ? 'focus' : (dimmed ? 'dim' : '');
+    e.aria = e.name + ', ' + e.pctText + ' attendance' + (focused ? ', highlighted' : '');
+    e.pick = bind('toggleRaceFocus', { id: e.id });
+  });
+
+  const midPct = Math.round(((1 + yMin) / 2) * 100);
+  const ticks = [
+    { y: PAD_T, label: '100%', top: ((PAD_T / H) * 100).toFixed(1) },
+    { y: PAD_T + PLOT_H / 2, label: midPct + '%', top: (((PAD_T + PLOT_H / 2) / H) * 100).toFixed(1) },
+    { y: H - PAD_B, label: Math.round(yMin * 100) + '%', top: (((H - PAD_B) / H) * 100).toFixed(1) }
+  ];
+
+  return {
+    hasRace: true,
+    avgPoints,
+    series,
+    ends,
+    ticks,
+    hasFocus: !!focus,
+    startLabel: fmtDate(rows[0].s.date).shortMonth,
+    endLabel: fmtDate(rows[rows.length - 1].s.date).shortMonth
+  };
+}
+
+function buildGroupTrends(ctx, bind) {
   const rows = ctx.C.rows;
   let totalPresent = 0;
   let totalKnown = 0;
@@ -279,7 +482,7 @@ function buildGroupTrends(ctx) {
   const byGame = {};
   const byLocation = {};
   const byWeekday = {};
-  const byMonth = {};
+  const byCalMonth = Array.from({ length: 12 }, () => ({ p: 0, k: 0, n: 0, years: new Set() }));
 
   const bump = (map, key, p, k) => {
     if (!key || !k) return;
@@ -305,8 +508,13 @@ function buildGroupTrends(ctx) {
     [...new Set(acts.map((a) => a.game).filter(Boolean))].forEach((g) => bump(byGame, g, r.present, r.known));
     [...new Set(acts.map((a) => a.location).filter(Boolean))].forEach((l) => bump(byLocation, l, r.present, r.known));
     bump(byWeekday, weekdayOf(r.s.date), r.present, r.known);
-    const moKey = r.s.date.slice(0, 7);
-    bump(byMonth, moKey, r.present, r.known);
+    const moIdx = Number(r.s.date.slice(5, 7)) - 1;
+    if (moIdx >= 0 && moIdx < 12) {
+      byCalMonth[moIdx].p += r.present;
+      byCalMonth[moIdx].k += r.known;
+      byCalMonth[moIdx].n++;
+      byCalMonth[moIdx].years.add(r.s.date.slice(0, 4));
+    }
   });
 
   const avgPct = totalKnown ? Math.round(totalPresent * 100 / totalKnown) : 0;
@@ -334,17 +542,28 @@ function buildGroupTrends(ctx) {
     }));
   };
 
-  const monthKeys = Object.keys(byMonth).sort().slice(-12);
-  const months = monthKeys.map((ym) => {
-    const d = fmtDate(ym + '-15');
-    const rec = byMonth[ym];
-    const v = rec.k ? Math.round(rec.p * 100 / rec.k) : 0;
+  let activeMonthCount = 0;
+  const months = byCalMonth.map((rec, idx) => {
+    const short = MONTH_SHORT[idx];
+    const full = MONTH_FULL[idx];
+    if (!rec.n || !rec.k) {
+      return {
+        short, letter: short[0], hasData: false, pct: '', h: '0%', cls: 'empty',
+        sub: '', aria: full + ': no gatherings'
+      };
+    }
+    activeMonthCount++;
+    const v = Math.round(rec.p * 100 / rec.k);
+    const yrNote = rec.years.size > 1 ? ' across ' + rec.years.size + ' years' : '';
     return {
-      name: d.shortMonth,
+      short,
+      letter: short[0],
+      hasData: true,
       pct: v + '%',
-      w: v + '%',
+      h: v + '%',
+      cls: v === 100 ? 'full' : (v >= 75 ? 'high' : 'low'),
       sub: plural(rec.n, 'night', 'nights'),
-      aria: d.month + ': ' + v + '% turnout across ' + plural(rec.n, 'gathering', 'gatherings')
+      aria: full + ': ' + v + '% average turnout · ' + plural(rec.n, 'night', 'nights') + yrNote
     };
   });
 
@@ -352,6 +571,8 @@ function buildGroupTrends(ctx) {
   const games = formatGroupBars(byGame, { minN: rows.length > 10 ? 2 : 1, maxItems: 12 });
   const locations = formatGroupBars(byLocation, { maxItems: 12 });
   const weekdays = formatGroupBars(byWeekday, { sortByWeekday: true });
+  const contrib = buildContribMatrix(rows, ctx.S.today, bind);
+  const race = buildSeasonRace(ctx, bind);
 
   return {
     kpis: [
@@ -360,11 +581,16 @@ function buildGroupTrends(ctx) {
       { label: 'Full Houses', val: String(fullHouses), sub: rows.length ? fullPct + '% of nights' : '' },
       { label: 'Full Streak', val: String(bestFullStreak), sub: bestFullStreak === 1 ? 'night best' : 'nights best' }
     ],
+    contrib,
+    race,
+    avgPct,
+    avgLineBottom: avgPct + '%',
+    avgLineLabel: avgPct + '% avg',
     weekdays, hasWeekdays: weekdays.length > 0,
     categories, hasCategories: categories.length > 0,
     games, hasGames: games.length > 0,
     locations, hasLocations: locations.length > 0,
-    months, hasMonths: months.length > 1
+    months, hasMonths: activeMonthCount > 1
   };
 }
 
@@ -484,7 +710,9 @@ const SELECTORS = {
         go: bind('openGathering', { id: c.sid })
       }))
     }));
-    const trends = boardMode === 'trends' ? buildGroupTrends(ctx) : { kpis: [], weekdays: [], categories: [], games: [], locations: [], months: [] };
+    const trends = boardMode === 'trends'
+      ? buildGroupTrends(ctx, bind)
+      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], startLabel: '', endLabel: '', hasFocus: false }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
     return {
       boardModes: [
         { key: 'overview', label: 'Overview', cls: boardMode === 'overview' ? 'on' : '', on: boardMode === 'overview', pick: bind('setBoardMode', { mode: 'overview' }) },

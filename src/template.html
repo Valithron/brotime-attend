@@ -250,6 +250,109 @@
           </div>
 
           <div class="trends-grid">
+            <sc-if value="{{trends.contrib.hasContrib}}" hint-placeholder-val="{{ false }}">
+              <div class="panel span-2 contrib-panel">
+                <h3 class="panel-hd">Weekly Rhythm</h3>
+                <div class="contrib-scroll">
+                  <div class="contrib-grid">
+                    <div class="contrib-months" aria-hidden="true">
+                      <span class="contrib-yr"></span>
+                      <sc-for list="{{trends.contrib.monthTicks}}" as="m" hint-placeholder-count="12">
+                        <span class="contrib-mo" style="grid-column: {{m.col}} / span 4">{{m.label}}</span>
+                      </sc-for>
+                    </div>
+                    <sc-for list="{{trends.contrib.years}}" as="yr" hint-placeholder-count="3">
+                      <div class="contrib-row" role="group" aria-label="{{yr.year}} weekly attendance">
+                        <span class="contrib-yr num">{{yr.year}}</span>
+                        <sc-for list="{{yr.cells}}" as="c" hint-placeholder-count="53">
+                          <sc-if value="{{c.hasEvent}}" hint-placeholder-val="{{ false }}">
+                            <button class="c-sq {{c.cls}}" title="{{c.tip}}" aria-label="{{c.tip}}" sc-camel-on-click="{{c.go}}" data-action="open-gathering" data-gathering="{{c.sid}}"></button>
+                          </sc-if>
+                          <sc-if value="{{c.noEvent}}" hint-placeholder-val="{{ true }}">
+                            <span class="c-sq {{c.cls}}" aria-hidden="true"></span>
+                          </sc-if>
+                        </sc-for>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{trends.race.hasRace}}" hint-placeholder-val="{{ false }}">
+              <div class="panel span-2 race-panel">
+                <h3 class="panel-hd">Season Race</h3>
+                <div class="race-wrap">
+                  <div class="race-stage">
+                    <div class="race-plot">
+                      <svg class="race-svg race-bg" sc-camel-view-box="0 0 360 120" sc-camel-preserve-aspect-ratio="none" aria-hidden="true">
+                        <line class="rgrid" x1="0" y1="8" x2="360" y2="8" stroke-width="1" vector-effect="non-scaling-stroke"></line>
+                        <line class="rgrid" x1="0" y1="60" x2="360" y2="60" stroke-width="1" vector-effect="non-scaling-stroke"></line>
+                        <line class="rgrid" x1="0" y1="112" x2="360" y2="112" stroke-width="1" vector-effect="non-scaling-stroke"></line>
+                        <polyline class="ravg" points="{{trends.race.avgPoints}}" vector-effect="non-scaling-stroke"></polyline>
+                      </svg>
+                      <sc-for list="{{trends.race.series}}" as="s" hint-placeholder-count="5">
+                        <svg class="race-svg race-line {{s.cls}}" style="--rc: {{s.color}}" sc-camel-view-box="0 0 360 120" sc-camel-preserve-aspect-ratio="none" aria-hidden="true">
+                          <polyline points="{{s.points}}" vector-effect="non-scaling-stroke"></polyline>
+                        </svg>
+                      </sc-for>
+                      <div class="race-ticks" aria-hidden="true">
+                        <sc-for list="{{trends.race.ticks}}" as="t" hint-placeholder-count="3">
+                          <span class="race-tick num" style="top: {{t.top}}%">{{t.label}}</span>
+                        </sc-for>
+                      </div>
+                    </div>
+                    <div class="race-foot" aria-hidden="true">
+                      <span>{{trends.race.startLabel}}</span>
+                      <span>{{trends.race.endLabel}}</span>
+                    </div>
+                  </div>
+                  <div class="race-ends" role="group" aria-label="Highlight member line">
+                    <sc-for list="{{trends.race.ends}}" as="e" hint-placeholder-count="5">
+                      <button class="race-end {{e.cls}}" style="top: {{e.top}}%; --rc: {{e.color}}" sc-camel-on-click="{{e.pick}}" aria-pressed="{{e.focused}}" aria-label="{{e.aria}}" data-action="toggle-race-focus" data-member="{{e.id}}">
+                        <span class="race-swatch" aria-hidden="true"></span>
+                        <span class="race-nm">{{e.name}}</span>
+                        <span class="race-pct num">{{e.pctText}}</span>
+                      </button>
+                    </sc-for>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{trends.hasMonths}}" hint-placeholder-val="{{ false }}">
+              <div class="panel span-2 vchart-panel">
+                <div class="vchart-hd">
+                  <h3 class="panel-hd">Monthly Turnout</h3>
+                  <span class="vchart-avg-lbl num">{{trends.avgLineLabel}}</span>
+                </div>
+                <div class="vchart" role="group" aria-label="Monthly turnout across calendar year">
+                  <div class="vchart-plot">
+                    <div class="vchart-avg-layer" aria-hidden="true">
+                      <div class="vchart-avg" style="bottom: {{trends.avgLineBottom}}"></div>
+                    </div>
+                    <div class="vchart-cols">
+                      <sc-for list="{{trends.months}}" as="m" hint-placeholder-count="12">
+                        <div class="vcol {{m.cls}}" title="{{m.aria}}" aria-label="{{m.aria}}">
+                          <div class="vcol-track">
+                            <div class="vcol-bar" style="height: {{m.h}}">
+                              <sc-if value="{{m.hasData}}" hint-placeholder-val="{{ false }}">
+                                <span class="vcol-val num">{{m.pct}}</span>
+                              </sc-if>
+                            </div>
+                          </div>
+                          <span class="vcol-lbl">
+                            <span class="vcol-short">{{m.short}}</span>
+                            <span class="vcol-letter" aria-hidden="true">{{m.letter}}</span>
+                          </span>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+
             <sc-if value="{{trends.hasCategories}}" hint-placeholder-val="{{ false }}">
               <div class="panel bars">
                 <h3 class="panel-hd">Turnout by Category</h3>
@@ -278,14 +381,6 @@
               <div class="panel bars">
                 <h3 class="panel-hd">Turnout by Location</h3>
                 <sc-for list="{{trends.locations}}" as="a" hint-placeholder-count="4">
-                  <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
-                </sc-for>
-              </div>
-            </sc-if>
-            <sc-if value="{{trends.hasMonths}}" hint-placeholder-val="{{ false }}">
-              <div class="panel bars span-2">
-                <h3 class="panel-hd">Monthly Turnout</h3>
-                <sc-for list="{{trends.months}}" as="a" hint-placeholder-count="6">
                   <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
                 </sc-for>
               </div>

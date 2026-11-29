@@ -44,7 +44,7 @@ function initialState(demo) {
   const today = isoToday();
   return {
     seasons: demo ? demoSeasons() : [emptySeason('cur', String(new Date().getFullYear()))],
-    viewId: null, view: 'board', boardMode: 'overview', showAlumni: false, memberId: 's',
+    viewId: null, view: 'board', boardMode: 'overview', raceFocus: null, showAlumni: false, memberId: 's',
     histFilter: 'all', ledgerFilter: 'owed', openId: null, menu: null,
     confirmNew: false, confirmDel: false, toast: null,
     share: { status: 'idle', text: '', error: '', id: null },

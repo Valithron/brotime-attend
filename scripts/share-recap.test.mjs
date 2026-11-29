@@ -397,9 +397,36 @@ test('Year switcher supports historical years with John, All Time with alumni to
   assert.ok(board.trends.weekdays.some(d => d.name === 'Sunday'));
   assert.ok(board.trends.weekdays.some(d => d.name === 'Monday'));
 
+  // Weekly Contribution Matrix stacks 2025 & 2026 in All Time with 53 slots each
+  assert.equal(board.trends.contrib.hasContrib, true);
+  assert.deepEqual(Array.from(board.trends.contrib.years, y => y.year), ['2025', '2026']);
+  assert.equal(board.trends.contrib.years[0].cells.length, 53);
+  assert.ok(board.trends.contrib.years[1].cells.some(c => c.hasEvent && c.cls === 'full'));
+
+  // Season Race plots 5 active members by default and supports spotlighting
+  assert.equal(board.trends.race.hasRace, true);
+  assert.equal(board.trends.race.series.length, 5);
+  state.raceFocus = 'a';
+  const focusedBoard = context.SelectorsForTest.board(context.buildContext(state), () => () => {});
+  assert.equal(focusedBoard.trends.race.series.find(s => s.id === 'a').cls, 'focus');
+  assert.equal(focusedBoard.trends.race.series.find(s => s.id === 's').cls, 'dim');
+  state.raceFocus = null;
+
+  // Monthly Turnout builds 12 calendar-month columns (Jan-Dec)
+  assert.equal(board.trends.months.length, 12);
+  assert.equal(board.trends.months[7].short, 'Aug');
+  assert.equal(board.trends.months[7].hasData, true);
+  assert.equal(board.trends.months[9].short, 'Oct');
+  assert.equal(board.trends.months[9].cls, 'full');
+  assert.equal(board.trends.months[0].hasData, false);
+
   state.showAlumni = true;
   ctx = context.buildContext(state);
   assert.equal(ctx.mem.length, 6);
+  const alumniBoard = context.SelectorsForTest.board(ctx, () => () => {});
+  assert.equal(alumniBoard.trends.race.series.length, 6);
+  // John's line stops at his last known 2025 gathering (2 points, not 3)
+  assert.equal(alumniBoard.trends.race.series.find(s => s.id === 'john').points.split(' ').length, 2);
 
   // Member breakdown includes Category, Game, Location, and Day of Week
   state.memberId = 'n';

@@ -63,11 +63,12 @@ const ACTIONS = {
     if (p.view === 'record' && S.view !== 'record') return { patch: { view: 'record', menu: null, confirmDel: false, form: blankForm(S.today) } };
     return { patch: { view: p.view, menu: null, confirmDel: false } };
   },
-  setBoardMode: (S, p) => ({ patch: { boardMode: p.mode === 'trends' ? 'trends' : 'overview' } }),
-  toggleAlumni: (S) => ({ patch: { showAlumni: !S.showAlumni } }),
+  setBoardMode: (S, p) => ({ patch: { boardMode: p.mode === 'trends' ? 'trends' : 'overview', raceFocus: null } }),
+  toggleRaceFocus: (S, p) => ({ patch: { raceFocus: S.raceFocus === p.id ? null : p.id } }),
+  toggleAlumni: (S) => ({ patch: { showAlumni: !S.showAlumni, raceFocus: null } }),
   toggleMenu: (S, p) => ({ patch: { menu: S.menu === p.menu ? null : p.menu, confirmNew: false } }),
   closeMenu: () => ({ patch: { menu: null, confirmNew: false } }),
-  pickSeason: (S, p) => ({ patch: { viewId: p.id, menu: null, confirmNew: false, openId: null } }),
+  pickSeason: (S, p) => ({ patch: { viewId: p.id, menu: null, confirmNew: false, openId: null, raceFocus: null } }),
   askNewSeason: () => ({ patch: { confirmNew: true } }),
   cancelNewSeason: () => ({ patch: { confirmNew: false } }),
   startSeason: (S) => {
