@@ -67,6 +67,27 @@ class Component extends DCLogic {
     const result = action(this.state, payload || {}) || {};
     if (result.patch) this.setState(result.patch);
     if (result.toast) this.showToast(result.toast.text, !!result.toast.pint);
+    if (name === 'openGathering' && payload && payload.id != null) {
+      this.scrollToGathering(payload.id);
+    }
+  }
+
+  scrollToGathering(id) {
+    if (id == null || typeof document === 'undefined') return;
+    if (this._scrollTimer) clearTimeout(this._scrollTimer);
+    let attempts = 0;
+    const tryScroll = () => {
+      const target = document.querySelector(`[data-view-root="history"] .tl-item[data-gathering="${String(id)}"]`);
+      if (target && typeof target.scrollIntoView === 'function') {
+        const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+        return;
+      }
+      if (++attempts < 12) {
+        this._scrollTimer = setTimeout(tryScroll, 30);
+      }
+    };
+    this._scrollTimer = setTimeout(tryScroll, 30);
   }
 
   openPinModal(pending, error = '') {
@@ -366,6 +387,7 @@ class Component extends DCLogic {
           }
         }
         this.setState({ view: 'history', openId: result.id, histFilter: 'all', confirmDel: false, form: blankForm(this.state.today) });
+        if (result.id != null) this.scrollToGathering(result.id);
       }
       if (name === 'deleteGathering') this.setState({ view: 'history', openId: null, confirmDel: false, form: blankForm(this.state.today) });
       if (name === 'startSeason') this.setState({ view: 'board', viewId: null, menu: null, confirmNew: false, form: blankForm(this.state.today) });
@@ -387,6 +409,7 @@ class Component extends DCLogic {
     if (this._toastTimer) clearTimeout(this._toastTimer);
     if (this._shareTimer) clearTimeout(this._shareTimer);
     if (this._archiveTimer) clearTimeout(this._archiveTimer);
+    if (this._scrollTimer) clearTimeout(this._scrollTimer);
     this._loadVersion = (this._loadVersion || 0) + 1;
     if (window.tribunal === this._api) delete window.tribunal;
   }

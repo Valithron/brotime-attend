@@ -361,7 +361,7 @@ button.mx-label:hover{color:var(--am-lt)}
 .tl::before{content:'';position:absolute;left:9px;top:8px;bottom:8px;border-left:2px solid var(--line)}
 .mhd{margin:22px 0 6px;font:600 16px var(--f-body);color:var(--mu)}
 .mhd:first-child{margin-top:0}
-.tl-item{position:relative;border:1px solid transparent;border-radius:var(--r)}
+.tl-item{position:relative;border:1px solid transparent;border-radius:var(--r);scroll-margin-top:24px;scroll-margin-bottom:100px}
 .tl-item:hover,.tl-item.open{background:var(--s1)}
 .tl-item.open{border-color:var(--line)}
 .tl-item .row-head{border-radius:var(--r)}

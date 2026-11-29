@@ -597,3 +597,25 @@ test('failed post-save reload locks stale edits/recaps and accessible button nam
   assert.ok(board.seats[0].aria.startsWith(board.seats[0].name));
   assert.ok(history.histFilters[1].aria.startsWith(history.histFilters[1].label));
 });
+
+test('openGathering switches to History, expands the card, and scrolls it into view', async () => {
+  let scrolled = null;
+  let queried = '';
+  const context = makeContext({
+    document: {
+      querySelector(selector) {
+        queried = selector;
+        return { scrollIntoView(opts) { scrolled = opts; } };
+      }
+    }
+  });
+  const component = new context.ComponentForTest({});
+  component.dispatch('openGathering', { id: 42 });
+  assert.equal(component.state.view, 'history');
+  assert.equal(component.state.openId, 42);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(queried, '[data-view-root="history"] .tl-item[data-gathering="42"]');
+  assert.equal(scrolled.behavior, 'smooth');
+  assert.equal(scrolled.block, 'center');
+  clearTimeout(component._scrollTimer);
+});
