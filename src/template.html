@@ -356,12 +356,31 @@
               </div>
             </sc-if>
 
-            <sc-if value="{{trends.hasCategories}}" hint-placeholder-val="{{ false }}">
-              <div class="panel bars">
-                <h3 class="panel-hd">Turnout by Category</h3>
-                <sc-for list="{{trends.categories}}" as="a" hint-placeholder-count="4">
-                  <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
-                </sc-for>
+            <sc-if value="{{trends.catMatrix.hasCatMatrix}}" hint-placeholder-val="{{ false }}">
+              <div class="panel catmx-panel">
+                <h3 class="panel-hd">By Category</h3>
+                <div class="catmx-head">
+                  <span class="catmx-lbl"></span>
+                  <div class="catmx-cells" style="grid-template-columns: {{trends.catMatrix.colStyle}}">
+                    <sc-for list="{{trends.catMatrix.cols}}" as="c" hint-placeholder-count="5">
+                      <span class="catmx-col" title="{{c.name}}">{{c.short}}</span>
+                    </sc-for>
+                  </div>
+                  <span class="catmx-n"></span>
+                </div>
+                <div class="catmx-rows">
+                  <sc-for list="{{trends.catMatrix.rows}}" as="r" hint-placeholder-count="6">
+                    <div class="catmx-row" aria-label="{{r.aria}}">
+                      <span class="catmx-lbl">{{r.name}}</span>
+                      <div class="catmx-cells" style="grid-template-columns: {{trends.catMatrix.colStyle}}">
+                        <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="5">
+                          <span class="catmx-sq {{c.cls}} num" title="{{c.tip}}" aria-label="{{c.tip}}">{{c.val}}</span>
+                        </sc-for>
+                      </div>
+                      <span class="catmx-n num">{{r.count}}</span>
+                    </div>
+                  </sc-for>
+                </div>
               </div>
             </sc-if>
             <sc-if value="{{trends.sunMon.hasSunMon}}" hint-placeholder-val="{{ false }}">
@@ -398,20 +417,80 @@
                 </sc-if>
               </div>
             </sc-if>
-            <sc-if value="{{trends.hasGames}}" hint-placeholder-val="{{ false }}">
-              <div class="panel bars">
-                <h3 class="panel-hd">Turnout by Game / Course</h3>
-                <sc-for list="{{trends.games}}" as="a" hint-placeholder-count="4">
-                  <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
-                </sc-for>
+            <sc-if value="{{trends.hasGameUnits}}" hint-placeholder-val="{{ false }}">
+              <div class="panel unit-panel">
+                <h3 class="panel-hd">Games &amp; Courses</h3>
+                <div class="unit-rows">
+                  <sc-for list="{{trends.gameUnits}}" as="g" hint-placeholder-count="6">
+                    <div class="unit-row {{g.cls}}" aria-label="{{g.aria}}">
+                      <span class="unit-lbl">{{g.name}}</span>
+                      <div class="unit-tiles">
+                        <sc-for list="{{g.tiles}}" as="t" hint-placeholder-count="4">
+                          <button class="u-sq {{t.cls}}" title="{{t.tip}}" aria-label="{{t.tip}}" sc-camel-on-click="{{t.go}}" data-action="open-gathering" data-gathering="{{t.sid}}"></button>
+                        </sc-for>
+                      </div>
+                      <span class="unit-v num">{{g.pct}}</span>
+                    </div>
+                  </sc-for>
+                </div>
               </div>
             </sc-if>
-            <sc-if value="{{trends.hasLocations}}" hint-placeholder-val="{{ false }}">
-              <div class="panel bars">
-                <h3 class="panel-hd">Turnout by Location</h3>
-                <sc-for list="{{trends.locations}}" as="a" hint-placeholder-count="4">
-                  <div class="abar" aria-label="{{a.aria}}"><span class="l">{{a.name}}</span><span class="t"><span style="width: {{a.w}}"></span></span><span class="s num">{{a.sub}}</span><span class="v">{{a.pct}}</span></div>
-                </sc-for>
+            <sc-if value="{{trends.hasLocVisits}}" hint-placeholder-val="{{ false }}">
+              <div class="panel loc-panel">
+                <h3 class="panel-hd">Locations</h3>
+                <div class="loc-rows">
+                  <sc-for list="{{trends.locVisits}}" as="a" hint-placeholder-count="6">
+                    <div class="loc-row {{a.cls}}" title="{{a.aria}}" aria-label="{{a.aria}}">
+                      <span class="loc-lbl">{{a.name}}</span>
+                      <span class="loc-track"><span class="loc-bar" style="width: {{a.w}}"></span></span>
+                      <span class="loc-n num">{{a.nText}}</span>
+                      <span class="loc-v num">{{a.pct}}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{trends.coAttend.hasCo}}" hint-placeholder-val="{{ false }}">
+              <div class="panel co-panel">
+                <h3 class="panel-hd">Co-Attendance</h3>
+                <div class="co-head">
+                  <span class="co-lbl"></span>
+                  <div class="co-cells" style="grid-template-columns: {{trends.coAttend.colStyle}}">
+                    <sc-for list="{{trends.coAttend.cols}}" as="c" hint-placeholder-count="5">
+                      <span class="co-col" title="{{c.name}}">{{c.short}}</span>
+                    </sc-for>
+                  </div>
+                </div>
+                <div class="co-rows">
+                  <sc-for list="{{trends.coAttend.rows}}" as="r" hint-placeholder-count="5">
+                    <div class="co-row">
+                      <span class="co-lbl">{{r.name}}</span>
+                      <div class="co-cells" style="grid-template-columns: {{trends.coAttend.colStyle}}">
+                        <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="5">
+                          <span class="co-sq {{c.cls}} num" title="{{c.tip}}" aria-label="{{c.tip}}">{{c.val}}</span>
+                        </sc-for>
+                      </div>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{trends.sizeHist.hasSizeHist}}" hint-placeholder-val="{{ false }}">
+              <div class="panel hist-panel">
+                <h3 class="panel-hd">Typical Headcount</h3>
+                <div class="dhist" role="group" aria-label="Gatherings by headcount">
+                  <sc-for list="{{trends.sizeHist.buckets}}" as="b" hint-placeholder-count="5">
+                    <div class="dhist-col {{b.cls}}" aria-label="{{b.aria}}">
+                      <span class="dhist-n num">{{b.count}}</span>
+                      <div class="dhist-stack">
+                        <sc-for list="{{b.dots}}" as="d" hint-placeholder-count="8">
+                          <button class="dhist-sq {{d.cls}}" title="{{d.tip}}" aria-label="{{d.tip}}" sc-camel-on-click="{{d.go}}" data-action="open-gathering" data-gathering="{{d.sid}}"></button>
+                        </sc-for>
+                      </div>
+                      <span class="dhist-sz num">{{b.size}}</span>
+                    </div>
+                  </sc-for>
+                </div>
               </div>
             </sc-if>
           </div>

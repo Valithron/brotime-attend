@@ -707,6 +707,78 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 .sunmon-row.mon .sunmon-delta{color:var(--am)}
 .sunmon-row.tie .sunmon-delta{color:var(--mu)}
 
+/* ---------- trends: Category x Member tile grid ---------- */
+.catmx-panel,.unit-panel,.loc-panel,.co-panel,.hist-panel{display:flex;flex-direction:column;gap:10px}
+.catmx-head,.catmx-row{display:grid;grid-template-columns:minmax(96px,124px) minmax(0,1fr) 26px;align-items:center;gap:8px}
+.catmx-rows{display:flex;flex-direction:column;gap:6px}
+.catmx-lbl{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx);font-size:14px}
+.catmx-cells{display:grid;gap:5px}
+.catmx-col{text-align:center;color:var(--mu);font:700 12px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.06em}
+.catmx-sq{height:28px;border-radius:7px;display:grid;place-items:center;font:700 14px/1 var(--f-disp);border:1px solid transparent}
+.catmx-sq.full{background:var(--am);color:var(--ink)}
+.catmx-sq.high{background:var(--tx);color:var(--ink)}
+.catmx-sq.mid{background:rgba(244,238,225,.42);color:var(--ink)}
+.catmx-sq.low{background:rgba(244,238,225,.16);color:var(--tx)}
+.catmx-sq.zero{background:transparent;border:1px dashed var(--line-2);color:var(--mu)}
+.catmx-sq.empty{background:var(--s2);color:transparent}
+.catmx-n{text-align:right;color:var(--mu);font-size:12px}
+
+/* ---------- trends: Game / Course unit tile rows ---------- */
+.unit-rows{display:flex;flex-direction:column;gap:9px}
+.unit-row{display:grid;grid-template-columns:minmax(108px,140px) minmax(0,1fr) 44px;align-items:center;gap:10px;min-height:24px}
+.unit-lbl{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx);font-size:14px}
+.unit-tiles{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.u-sq{width:15px;height:15px;border-radius:4px;padding:0;min-height:0;border:1px solid transparent;cursor:pointer;transition:transform .14s var(--ease),border-color .14s var(--ease)}
+.u-sq.full{background:var(--am)}
+.u-sq.high{background:var(--tx)}
+.u-sq.mid{background:rgba(244,238,225,.5)}
+.u-sq.low{background:rgba(244,238,225,.24)}
+.u-sq:hover,.u-sq:focus-visible{transform:scale(1.25);outline:none;border-color:var(--tx)}
+.unit-v{text-align:right;font:700 18px/1 var(--f-disp);color:var(--tx)}
+.unit-row.full .unit-v{color:var(--am)}
+
+/* ---------- trends: Locations by visits (length = visits, color = turnout) ---------- */
+.loc-rows{display:flex;flex-direction:column;gap:10px}
+.loc-row{display:grid;grid-template-columns:minmax(108px,136px) minmax(0,1fr) 24px 44px;align-items:center;gap:10px;min-height:24px}
+.loc-lbl{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx);font-size:14px}
+.loc-track{height:10px;background:rgba(244,238,225,.05);border-radius:99px;overflow:hidden}
+.loc-bar{display:block;height:100%;border-radius:99px;background:var(--tx);transition:width .35s var(--ease)}
+.loc-row.full .loc-bar{background:var(--am)}
+.loc-row.low .loc-bar{background:rgba(244,238,225,.42)}
+.loc-n{text-align:right;color:var(--mu);font-size:13px}
+.loc-v{text-align:right;font:700 18px/1 var(--f-disp);color:var(--tx)}
+.loc-row.full .loc-v{color:var(--am)}
+
+/* ---------- trends: 5x5 Co-Attendance Matrix ---------- */
+.co-head,.co-row{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:8px}
+.co-rows{display:flex;flex-direction:column;gap:6px}
+.co-lbl{font-weight:600;color:var(--tx);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.co-cells{display:grid;gap:6px}
+.co-col{text-align:center;color:var(--mu);font:700 13px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.06em}
+.co-sq{aspect-ratio:1.25/1;min-height:32px;border-radius:8px;display:grid;place-items:center;font:700 15px/1 var(--f-disp);border:1px solid transparent}
+.co-sq.self{background:transparent;color:var(--faint);border:1px dashed var(--line)}
+.co-sq.full{background:var(--am);color:var(--ink)}
+.co-sq.high{background:var(--tx);color:var(--ink)}
+.co-sq.mid{background:rgba(244,238,225,.38);color:var(--ink)}
+.co-sq.low{background:rgba(244,238,225,.15);color:var(--tx)}
+.co-sq.empty{background:var(--s2);color:transparent}
+
+/* ---------- trends: Group Size Dot/Tile Histogram ---------- */
+.hist-panel{justify-content:space-between}
+.dhist{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;align-items:end;padding-top:6px;min-height:190px}
+.dhist-col{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.dhist-n{font:700 15px/1 var(--f-disp);color:var(--mu);min-height:15px}
+.dhist-col.full .dhist-n{color:var(--am)}
+.dhist-stack{display:grid;grid-template-columns:repeat(3,11px);gap:3px;align-content:end;justify-content:center;min-height:11px}
+.dhist-sq{width:11px;height:11px;border-radius:3px;padding:0;min-height:0;border:1px solid transparent;cursor:pointer;transition:transform .14s var(--ease),border-color .14s var(--ease)}
+.dhist-sq.full{background:var(--am)}
+.dhist-sq.high{background:var(--tx)}
+.dhist-sq.mid{background:rgba(244,238,225,.36)}
+.dhist-sq.zero{background:transparent;border:1px dashed var(--line-2)}
+.dhist-sq:hover,.dhist-sq:focus-visible{transform:scale(1.3);outline:none;border-color:var(--tx)}
+.dhist-sz{font:700 16px/1 var(--f-disp);color:var(--mu);padding-top:6px;border-top:1px solid var(--line);width:100%;text-align:center}
+.dhist-col.full .dhist-sz{color:var(--am);border-color:rgba(232,155,60,.45)}
+
 @media (max-width:860px){
   .trends-grid{grid-template-columns:minmax(0,1fr)}
   .trends-grid .span-2{grid-column:auto}
@@ -721,4 +793,15 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
   .vcol-short{display:none}
   .vcol-letter{display:inline}
   .vcol-val{font-size:11px}
+  .catmx-head,.catmx-row{grid-template-columns:minmax(78px,96px) minmax(0,1fr) 22px;gap:6px}
+  .catmx-cells{gap:3px}
+  .catmx-sq{height:24px;font-size:12px}
+  .unit-row{grid-template-columns:minmax(88px,112px) minmax(0,1fr) 38px;gap:8px}
+  .loc-row{grid-template-columns:minmax(88px,112px) minmax(0,1fr) 20px 38px;gap:8px}
+  .co-head,.co-row{grid-template-columns:64px minmax(0,1fr);gap:6px}
+  .co-cells{gap:4px}
+  .co-sq{min-height:28px;font-size:13px}
+  .dhist{gap:6px}
+  .dhist-stack{grid-template-columns:repeat(3,8px);gap:2px}
+  .dhist-sq{width:8px;height:8px}
 }

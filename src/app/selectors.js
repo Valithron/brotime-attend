@@ -472,6 +472,225 @@ function buildSeasonRace(ctx, bind) {
   };
 }
 
+function memberShortLabels(mem) {
+  const counts = {};
+  mem.forEach((m) => { const k = m.name[0]; counts[k] = (counts[k] || 0) + 1; });
+  return mem.map((m) => (counts[m.name[0]] > 1 ? m.name.slice(0, 2) : m.name[0]));
+}
+
+function buildCatMatrix(ctx) {
+  const rows = ctx.C.rows;
+  const cats = {};
+  rows.forEach((r) => {
+    if (!r.known) return;
+    const acts = sessionActivities(r.s);
+    [...new Set(acts.map((a) => a.activity).filter((c) => c && !isUnrecorded(c) && c.toLowerCase() !== 'skipped'))]
+      .forEach((c) => {
+        if (!cats[c]) cats[c] = { p: 0, k: 0, n: 0 };
+        cats[c].p += r.present;
+        cats[c].k += r.known;
+        cats[c].n++;
+      });
+  });
+  const catNames = Object.keys(cats).sort((a, b) =>
+    (cats[b].n - cats[a].n) ||
+    ((cats[b].k ? cats[b].p / cats[b].k : 0) - (cats[a].k ? cats[a].p / cats[a].k : 0)) ||
+    a.localeCompare(b)
+  );
+  if (!catNames.length || !ctx.mem.length) {
+    return { hasCatMatrix: false, cols: [], rows: [], colStyle: '' };
+  }
+  const shorts = memberShortLabels(ctx.mem);
+  const cols = ctx.mem.map((m, i) => ({ id: m.id, name: m.name, short: shorts[i] }));
+  const matrixRows = catNames.map((cat) => {
+    const rec = cats[cat];
+    const cells = ctx.mem.map((m) => {
+      const mr = m.byActivity[cat];
+      if (!mr || !mr.t) {
+        return { id: m.id, cls: 'empty', val: '', tip: m.name + ' · ' + cat + ' · no data' };
+      }
+      const v = Math.round(mr.p * 100 / mr.t);
+      const cls = v === 100 ? 'full' : (v >= 80 ? 'high' : (v >= 60 ? 'mid' : (v > 0 ? 'low' : 'zero')));
+      return {
+        id: m.id,
+        cls,
+        val: String(v),
+        tip: m.name + ' · ' + cat + ' · ' + mr.p + '/' + mr.t + ' (' + v + '%)'
+      };
+    });
+    return {
+      name: cat,
+      count: String(rec.n),
+      aria: cat + ', ' + plural(rec.n, 'night', 'nights'),
+      cells
+    };
+  });
+  return {
+    hasCatMatrix: true,
+    cols,
+    rows: matrixRows,
+    colStyle: 'repeat(' + cols.length + ', minmax(0, 1fr))'
+  };
+}
+
+function buildGameUnits(ctx, bind) {
+  const rows = ctx.C.rows;
+  const map = {};
+  rows.forEach((r) => {
+    if (!r.known) return;
+    const acts = sessionActivities(r.s);
+    [...new Set(acts.map((a) => a.game).filter(Boolean))].forEach((g) => {
+      if (!map[g]) map[g] = { p: 0, k: 0, items: [] };
+      map[g].p += r.present;
+      map[g].k += r.known;
+      map[g].items.push(r);
+    });
+  });
+  const all = Object.keys(map).map((name) => {
+    const rec = map[name];
+    const pct = rec.k ? Math.round(rec.p * 100 / rec.k) : 0;
+    return { name, pct, items: rec.items };
+  });
+  const minN = rows.length > 10 ? 2 : 1;
+  const filtered = all.filter((x) => x.items.length >= minN);
+  const chosen = (filtered.length ? filtered : all)
+    .sort((a, b) => (b.items.length - a.items.length) || (b.pct - a.pct) || a.name.localeCompare(b.name))
+    .slice(0, 12);
+
+  return chosen.map((g) => ({
+    name: g.name,
+    pct: g.pct + '%',
+    isFull: g.pct === 100,
+    cls: g.pct === 100 ? 'full' : '',
+    aria: g.name + ': ' + g.pct + '% across ' + plural(g.items.length, 'night', 'nights'),
+    tiles: g.items.map((r) => {
+      const p = r.known ? Math.round(r.present * 100 / r.known) : 0;
+      const cls = (r.known > 0 && r.present === r.known) ? 'full' : (p >= 75 ? 'high' : (p >= 50 ? 'mid' : 'low'));
+      return {
+        sid: r.s.id,
+        cls,
+        tip: fmtDate(r.s.date).when + ' · ' + g.name + ' · ' + r.present + '/' + r.known,
+        go: bind('openGathering', { id: r.s.id })
+      };
+    })
+  }));
+}
+
+function buildLocationVisits(ctx) {
+  const rows = ctx.C.rows;
+  const map = {};
+  rows.forEach((r) => {
+    if (!r.known) return;
+    const acts = sessionActivities(r.s);
+    [...new Set(acts.map((a) => a.location).filter(Boolean))].forEach((l) => {
+      if (!map[l]) map[l] = { p: 0, k: 0, n: 0 };
+      map[l].p += r.present;
+      map[l].k += r.known;
+      map[l].n++;
+    });
+  });
+  const all = Object.keys(map).map((name) => {
+    const rec = map[name];
+    const pct = rec.k ? Math.round(rec.p * 100 / rec.k) : 0;
+    return { name, n: rec.n, pct };
+  });
+  const minN = rows.length > 10 ? 2 : 1;
+  const filtered = all.filter((x) => x.n >= minN);
+  const chosen = (filtered.length ? filtered : all)
+    .sort((a, b) => (b.n - a.n) || (b.pct - a.pct) || a.name.localeCompare(b.name))
+    .slice(0, 12);
+  const maxN = Math.max(1, ...chosen.map((x) => x.n));
+
+  return chosen.map((x) => ({
+    name: x.name,
+    nText: String(x.n),
+    pct: x.pct + '%',
+    w: Math.max(6, Math.round((x.n / maxN) * 100)) + '%',
+    cls: x.pct >= 90 ? 'full' : (x.pct >= 75 ? 'high' : 'low'),
+    aria: x.name + ': ' + plural(x.n, 'visit', 'visits') + ', ' + x.pct + '% average turnout'
+  }));
+}
+
+function buildCoAttendance(ctx) {
+  const rows = ctx.C.rows;
+  const mem = ctx.mem;
+  if (rows.length < 2 || mem.length < 2) {
+    return { hasCo: false, cols: [], rows: [], colStyle: '' };
+  }
+  const shorts = memberShortLabels(mem);
+  const cols = mem.map((m, i) => ({ id: m.id, name: m.name, short: shorts[i] }));
+  const gridRows = mem.map((rm, ri) => ({
+    id: rm.id,
+    name: rm.name,
+    short: shorts[ri],
+    cells: mem.map((cm) => {
+      if (rm.id === cm.id) {
+        return { id: cm.id, cls: 'self', val: '·', tip: rm.name };
+      }
+      let both = 0;
+      let tot = 0;
+      rows.forEach((r) => {
+        const a = r.s.att && r.s.att[rm.id];
+        const b = r.s.att && r.s.att[cm.id];
+        if (a === null || a === undefined || b === null || b === undefined) return;
+        tot++;
+        if (a && b) both++;
+      });
+      if (!tot) return { id: cm.id, cls: 'empty', val: '', tip: rm.name + ' + ' + cm.name + ': no shared nights' };
+      const pct = Math.round(both * 100 / tot);
+      const cls = pct >= 80 ? 'full' : (pct >= 65 ? 'high' : (pct >= 55 ? 'mid' : 'low'));
+      return {
+        id: cm.id,
+        cls,
+        val: String(pct),
+        tip: rm.name + ' + ' + cm.name + ': ' + both + ' of ' + tot + ' nights together (' + pct + '%)'
+      };
+    })
+  }));
+  return {
+    hasCo: true,
+    cols,
+    rows: gridRows,
+    colStyle: 'repeat(' + cols.length + ', minmax(0, 1fr))'
+  };
+}
+
+function buildSizeHistogram(ctx, bind) {
+  const rows = ctx.C.rows;
+  if (rows.length < 2) return { hasSizeHist: false, buckets: [] };
+  const maxCrew = Math.max(ctx.mem.length, ...rows.map((r) => r.known || 0));
+  const bySize = Array.from({ length: maxCrew + 1 }, () => []);
+  rows.forEach((r) => {
+    if (!r.known) return;
+    const n = Math.max(0, Math.min(maxCrew, r.present));
+    bySize[n].push(r);
+  });
+  const start = bySize[0].length > 0 ? 0 : 1;
+  const buckets = [];
+  for (let size = start; size <= maxCrew; size++) {
+    const list = bySize[size];
+    const isFull = size === maxCrew;
+    const isZero = size === 0;
+    const cls = isFull ? 'full' : (size === maxCrew - 1 ? 'high' : (isZero ? 'zero' : 'mid'));
+    buckets.push({
+      size: String(size),
+      count: list.length ? String(list.length) : '',
+      cls,
+      aria: size + ' of ' + maxCrew + ' present: ' + plural(list.length, 'night', 'nights'),
+      dots: list.map((r) => {
+        const title = formatSessionTitle(r.s);
+        return {
+          sid: r.s.id,
+          cls,
+          tip: fmtDate(r.s.date).when + ' · ' + title + ' · ' + r.present + '/' + r.known,
+          go: bind('openGathering', { id: r.s.id })
+        };
+      })
+    });
+  }
+  return { hasSizeHist: true, buckets };
+}
+
 function buildSunMon(ctx) {
   const rows = ctx.C.rows;
   const sun = { p: 0, k: 0, n: 0, full: 0 };
@@ -643,6 +862,11 @@ function buildGroupTrends(ctx, bind) {
   const games = formatGroupBars(byGame, { minN: rows.length > 10 ? 2 : 1, maxItems: 12 });
   const locations = formatGroupBars(byLocation, { maxItems: 12 });
   const weekdays = formatGroupBars(byWeekday, { sortByWeekday: true });
+  const catMatrix = buildCatMatrix(ctx);
+  const gameUnits = buildGameUnits(ctx, bind);
+  const locVisits = buildLocationVisits(ctx);
+  const coAttend = buildCoAttendance(ctx);
+  const sizeHist = buildSizeHistogram(ctx, bind);
   const sunMon = buildSunMon(ctx);
   const contrib = buildContribMatrix(rows, ctx.S.today, bind);
   const race = buildSeasonRace(ctx, bind);
@@ -656,6 +880,11 @@ function buildGroupTrends(ctx, bind) {
     ],
     contrib,
     race,
+    catMatrix,
+    gameUnits, hasGameUnits: gameUnits.length > 0,
+    locVisits, hasLocVisits: locVisits.length > 0,
+    coAttend,
+    sizeHist,
     sunMon,
     avgPct,
     avgLineBottom: avgPct + '%',
@@ -791,7 +1020,7 @@ const SELECTORS = {
     }));
     const trends = boardMode === 'trends'
       ? buildGroupTrends(ctx, bind)
-      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, sunMon: { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
+      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, catMatrix: { hasCatMatrix: false, cols: [], rows: [], colStyle: '' }, gameUnits: [], hasGameUnits: false, locVisits: [], hasLocVisits: false, coAttend: { hasCo: false, cols: [], rows: [], colStyle: '' }, sizeHist: { hasSizeHist: false, buckets: [] }, sunMon: { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
     return {
       boardModes: [
         { key: 'overview', label: 'Overview', cls: boardMode === 'overview' ? 'on' : '', on: boardMode === 'overview', pick: bind('setBoardMode', { mode: 'overview' }) },

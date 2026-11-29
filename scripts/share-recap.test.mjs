@@ -429,6 +429,19 @@ test('Year switcher supports historical years with John, All Time with alumni to
   assert.equal(board.trends.sunMon.members.find(m => m.id === 'n').side, 'mon');
   assert.equal(board.trends.sunMon.members.find(m => m.id === 'a').side, 'tie');
 
+  // Category x Member tile grid, Game unit rows, Location visits, Co-Attendance, and Headcount histogram
+  assert.equal(board.trends.catMatrix.hasCatMatrix, true);
+  assert.equal(board.trends.catMatrix.cols.length, 5);
+  assert.equal(board.trends.catMatrix.rows[0].name, 'Video Games');
+  assert.equal(board.trends.hasGameUnits, true);
+  assert.equal(board.trends.gameUnits[0].tiles.length >= 1, true);
+  assert.equal(board.trends.hasLocVisits, true);
+  assert.equal(board.trends.locVisits[0].name, 'Studio');
+  assert.equal(board.trends.coAttend.hasCo, true);
+  assert.equal(board.trends.coAttend.rows.length, 5);
+  assert.equal(board.trends.sizeHist.hasSizeHist, true);
+  assert.ok(board.trends.sizeHist.buckets.some(b => b.size === '5' && b.count === '1'));
+
   state.showAlumni = true;
   ctx = context.buildContext(state);
   assert.equal(ctx.mem.length, 6);
