@@ -1337,25 +1337,33 @@ const SELECTORS = {
       .map((c, i) => ({ c, i }))
       .filter((x) => !x.c.unknown);
     const tickCount = knownIndexed.length;
-    const tickStroke = tickCount <= 10 ? 6 : (tickCount <= 24 ? 4 : (tickCount <= 50 ? 2.6 : 2));
+    const tickStroke = 11;
     const clockPaths = { miss: [], here: [], streak: [], beer: [] };
     if (tickCount > 0) {
-      const seg = (angle, r1, r2) => {
-        const cos = Math.cos(angle);
-        const sin = Math.sin(angle);
-        return 'M' + (60 + cos * r1).toFixed(1) + ' ' + (60 + sin * r1).toFixed(1) +
-          'L' + (60 + cos * r2).toFixed(1) + ' ' + (60 + sin * r2).toFixed(1);
+      const R = 48;
+      const step = (Math.PI * 2) / tickCount;
+      const gapPx = tickCount <= 12 ? 3.5 : (tickCount <= 40 ? 2.1 : 1.3);
+      const gap = tickCount === 1 ? 0.002 : Math.min(step * 0.35, gapPx / R);
+      const arcSeg = (idx) => {
+        const a1 = -Math.PI / 2 + idx * step + gap / 2;
+        const a2 = -Math.PI / 2 + (idx + 1) * step - gap / 2;
+        const x1 = (60 + Math.cos(a1) * R).toFixed(2);
+        const y1 = (60 + Math.sin(a1) * R).toFixed(2);
+        const x2 = (60 + Math.cos(a2) * R).toFixed(2);
+        const y2 = (60 + Math.sin(a2) * R).toFixed(2);
+        const large = (a2 - a1) > Math.PI ? 1 : 0;
+        return 'M' + x1 + ' ' + y1 + 'A' + R + ' ' + R + ' 0 ' + large + ' 1 ' + x2 + ' ' + y2;
       };
       knownIndexed.forEach((item, idx) => {
-        const angle = -Math.PI / 2 + (idx / tickCount) * Math.PI * 2;
+        const d = arcSeg(idx);
         if (inRun(current, item.i)) {
-          clockPaths.streak.push(seg(angle, 42, 54.5));
+          clockPaths.streak.push(d);
         } else if (item.c.here) {
-          clockPaths.here.push(seg(angle, 43.5, 53.5));
+          clockPaths.here.push(d);
         } else if (item.c.beer) {
-          clockPaths.beer.push(seg(angle, 44.5, 53));
+          clockPaths.beer.push(d);
         } else {
-          clockPaths.miss.push(seg(angle, 47.5, 51.5));
+          clockPaths.miss.push(d);
         }
       });
     }
