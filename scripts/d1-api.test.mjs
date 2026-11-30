@@ -1087,5 +1087,75 @@ test("POST /api/forecast caches identical setups in D1 and enforces the daily Ge
   assert.equal(r6.status, 429);
 });
 
+test("POST /api/forecast automatically falls back to gemini-3.5-flash-lite when gemini-4-hydrogen returns 503", async () => {
+  const memberList = [
+    { id: "a", name: "Adam", is_active: 1 },
+    { id: "s", name: "Sterling", is_active: 1 }
+  ];
+  const db = {
+    prepare(sql) {
+      return {
+        all: async () => {
+          if (sql.includes("FROM seasons")) return { results: [{ id: 1, name: "2026", closed: 0, imported: 0, is_current: 1 }] };
+          if (sql.includes("FROM members")) return { results: memberList };
+          return { results: [] };
+        }
+      };
+    }
+  };
+  const advisorModelsTried = [];
+  const fakeFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (url.endsWith("/v1beta/decisions")) {
+      return new Response(JSON.stringify({
+        answers: {
+          attend_a: { type: "noul", noul: 0.8, confidence: 0.8 },
+          attend_s: { type: "noul", noul: 0.9, confidence: 0.9 },
+          full_house: { type: "noul", noul: 0.72, confidence: 0.72 },
+          retention_risk: { type: "score", score: 0.4, confidence: 0.75 }
+        }
+      }), { status: 200 });
+    }
+    advisorModelsTried.push(body.model);
+    if (body.model === "gemini-4-hydrogen") {
+      return new Response(JSON.stringify({
+        error: { message: "gemini-4-hydrogen is currently experiencing high demand." }
+      }), { status: 503 });
+    }
+    return new Response(JSON.stringify({
+      status: "completed",
+      steps: [{
+        type: "model_output",
+        content: [{
+          type: "text",
+          text: JSON.stringify({
+            verdict: "Fallback model answered cleanly.",
+            memberNotes: [],
+            tweaks: [
+              { title: "Host at Studio", detail: "Studio keeps attendance high.", impact: "Steady", day: "", activity: "", location: "Studio" },
+              { title: "Confirm early", detail: "Early check-in cuts misses.", impact: "Low risk", day: "", activity: "", location: "" }
+            ]
+          })
+        }]
+      }]
+    }), { status: 200 });
+  };
+
+  const res = await onRequest({
+    request: new Request("https://brotime719.com/api/forecast", {
+      method: "POST",
+      headers: { origin: "https://brotime719.com", "content-type": "application/json" },
+      body: JSON.stringify({ day: "Sunday" })
+    }),
+    env: { DB: db, GEMINI_API_KEY: "test-key", _geminiFetch: fakeFetch }
+  });
+  assert.equal(res.status, 200);
+  const json = await res.json();
+  assert.deepEqual(advisorModelsTried, ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]);
+  assert.equal(json.models.advisor, "gemini-3.5-flash-lite");
+  assert.equal(json.summary.verdict, "Fallback model answered cleanly.");
+});
+
+
 
 

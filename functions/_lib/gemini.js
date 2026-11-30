@@ -5,6 +5,7 @@ export const DECISIONS_ENDPOINT = "https://generativelanguage.googleapis.com/v1b
 export const INTERACTIONS_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
 export const DECISION_MODEL = "gemini-decision-1";
 export const ADVISOR_MODEL = "gemini-4-hydrogen";
+export const ADVISOR_FALLBACK_MODEL = "gemini-3.5-flash-lite";
 export const INTERACTIONS_API_REVISION = "2026-05-20";
 
 const STRIKE_LIMIT = 5;
@@ -540,44 +541,55 @@ export async function callGeminiAdvisor({ apiKey, dossierText, proposal, decisio
     additionalProperties: false
   };
 
-  const response = await fetchImpl(INTERACTIONS_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-goog-api-key": apiKey,
-      "Api-Revision": INTERACTIONS_API_REVISION
-    },
-    body: JSON.stringify({
-      model: ADVISOR_MODEL,
-      store: false,
-      system_instruction: [
-        "You are BroTime's concise attendance & retention analyst.",
-        "Use ONLY facts and numbers from the provided dossier and calibrated Decisions API probabilities.",
-        "Never invent statistics or dates. Write in crisp, direct plain English with zero corporate buzzwords and zero emojis.",
-        "Focus on actionable scheduling tweaks (day, activity, location, or strike-pressure nudges) that increase full-house retention and discourage absences.",
-        `When suggesting a location in a tweak, prefer known locations (${allowedLocations.join(", ") || "Studio"}) or leave empty string for Disc Golf or unchanged.`
-      ].join(" "),
-      input: `${dossierText}\n\n${oddsBlock}\n\nReturn the JSON retention briefing for this proposed ${proposal.day} gathering.`,
-      generation_config: {
-        thinking_level: "low"
-      },
-      response_format: {
-        type: "text",
-        mime_type: "application/json",
-        schema
-      }
-    })
-  });
-
+  const modelsToTry = [ADVISOR_MODEL, ADVISOR_FALLBACK_MODEL];
+  let response = null;
   let data = null;
-  try {
-    data = await response.json();
-  } catch {
-    data = null;
+  let usedModel = ADVISOR_MODEL;
+
+  for (let i = 0; i < modelsToTry.length; i++) {
+    const candidateModel = modelsToTry[i];
+    usedModel = candidateModel;
+    response = await fetchImpl(INTERACTIONS_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-goog-api-key": apiKey,
+        "Api-Revision": INTERACTIONS_API_REVISION
+      },
+      body: JSON.stringify({
+        model: candidateModel,
+        store: false,
+        system_instruction: [
+          "You are BroTime's concise attendance & retention analyst.",
+          "Use ONLY facts and numbers from the provided dossier and calibrated Decisions API probabilities.",
+          "Never invent statistics or dates. Write in crisp, direct plain English with zero corporate buzzwords and zero emojis.",
+          "Focus on actionable scheduling tweaks (day, activity, location, or strike-pressure nudges) that increase full-house retention and discourage absences.",
+          `When suggesting a location in a tweak, prefer known locations (${allowedLocations.join(", ") || "Studio"}) or leave empty string for Disc Golf or unchanged.`
+        ].join(" "),
+        input: `${dossierText}\n\n${oddsBlock}\n\nReturn the JSON retention briefing for this proposed ${proposal.day} gathering.`,
+        generation_config: {
+          thinking_level: "low"
+        },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema
+        }
+      })
+    });
+
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+    if (response.ok && data) break;
+    const isTransient = response.status === 503 || response.status === 500 || response.status === 429;
+    if (!isTransient || i === modelsToTry.length - 1) {
+      throw mapGeminiHttpError("Interactions API", response.status, data, "Gemini could not generate retention recommendations.");
+    }
   }
-  if (!response.ok || !data) {
-    throw mapGeminiHttpError("Interactions API", response.status, data, "Gemini could not generate retention recommendations.");
-  }
+
   if (data.status && data.status !== "completed") {
     throw new ApiError(422, `Gemini did not finish generating the retention briefing (status: ${data.status}).`);
   }
@@ -630,7 +642,8 @@ export async function callGeminiAdvisor({ apiKey, dossierText, proposal, decisio
   return {
     verdict: typeof parsed.verdict === "string" ? parsed.verdict.trim() : "",
     noteById,
-    tweaks
+    tweaks,
+    model: usedModel
   };
 }
 
@@ -680,7 +693,7 @@ export async function forecastGathering({ appState, proposal, apiKey, fetchImpl 
     tweaks: advisor.tweaks,
     models: {
       decisions: DECISION_MODEL,
-      advisor: ADVISOR_MODEL
+      advisor: advisor.model || ADVISOR_MODEL
     }
   };
 }
