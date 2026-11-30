@@ -68,7 +68,7 @@ async function finishDiscordLogin(request, env) {
     return redirectWithCookies("/?auth=expired", [clearState]);
   }
 
-  const fetchImpl = typeof env?._discordFetch === "function" ? env._discordFetch : fetch;
+  const fetchImpl = typeof env?._discordFetch === "function" ? env._discordFetch : (u, i) => fetch(u, i);
   try {
     const tokenBody = new URLSearchParams({
       client_id: configuredDiscordClientId(env),
@@ -333,7 +333,7 @@ async function forecastTurnout(request, env) {
   const body = await readJson(request);
   const proposal = validateForecastInput(body);
   const appState = await loadAppState(env.DB);
-  const fetchImpl = typeof env._geminiFetch === "function" ? env._geminiFetch : fetch;
+  const fetchImpl = typeof env._geminiFetch === "function" ? env._geminiFetch : (u, i) => fetch(u, i);
   const result = await forecastGatheringWithGuard({
     db: env.DB,
     appState,

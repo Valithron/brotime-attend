@@ -2,7 +2,7 @@ import { ApiError } from "./http.js";
 import { normalizeActivity } from "./db.js";
 
 export const DECISIONS_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/decisions";
-export const INTERACTIONS_ENDPOINT = "https://generativelanguage.googleapis.com/v1/interactions";
+export const INTERACTIONS_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
 export const DECISION_MODEL = "gemini-decision-1";
 export const ADVISOR_MODEL = "gemini-4-hydrogen";
 export const INTERACTIONS_API_REVISION = "2026-05-20";
@@ -348,21 +348,23 @@ export function buildForecastDossier(appState, proposal) {
   };
 }
 
-function mapGeminiHttpError(status, body, fallback) {
-  const detail = body?.error?.message || "";
+const defaultFetch = (url, init) => fetch(url, init);
+
+function mapGeminiHttpError(step, status, body, fallback) {
+  const detail = String(body?.error?.message || body?.[0]?.error?.message || body?.message || "").trim();
   if (status === 401 || status === 403) {
-    return new ApiError(502, "Gemini API rejected GEMINI_API_KEY. Verify the key in Cloudflare Pages settings.");
+    return new ApiError(502, `Gemini ${step} rejected GEMINI_API_KEY (HTTP ${status}). Verify the key in Cloudflare Pages settings.`);
   }
   if (status === 429) {
-    return new ApiError(429, "Gemini API rate limit reached. Try forecasting again in a moment.");
+    return new ApiError(429, `Gemini ${step} rate limit reached (HTTP 429). Try forecasting again in a moment.`);
   }
-  if (status >= 400 && status < 500) {
-    return new ApiError(502, detail ? `Gemini request failed: ${detail}` : fallback);
+  if (detail) {
+    return new ApiError(502, `Gemini ${step} failed (HTTP ${status}): ${detail}`);
   }
-  return new ApiError(502, fallback);
+  return new ApiError(502, `${fallback} (HTTP ${status})`);
 }
 
-export async function callGeminiDecisions({ apiKey, dossierText, proposal, membersMeta, fetchImpl = fetch }) {
+export async function callGeminiDecisions({ apiKey, dossierText, proposal, membersMeta, fetchImpl = defaultFetch }) {
   const setupLabel = [
     proposal.day,
     proposal.activity || "any activity",
@@ -420,7 +422,7 @@ export async function callGeminiDecisions({ apiKey, dossierText, proposal, membe
     data = null;
   }
   if (!response.ok || !data || typeof data.answers !== "object") {
-    throw mapGeminiHttpError(response.status, data, "Gemini Decisions API could not score this forecast.");
+    throw mapGeminiHttpError("Decisions API", response.status, data, "Gemini Decisions API could not score this forecast.");
   }
 
   const clampProb = (v, fallback = 0.7) => {
@@ -487,7 +489,7 @@ export function extractInteractionText(payload) {
   return chunks.join("").trim();
 }
 
-export async function callGeminiAdvisor({ apiKey, dossierText, proposal, decisions, allowedLocations, fetchImpl = fetch }) {
+export async function callGeminiAdvisor({ apiKey, dossierText, proposal, decisions, allowedLocations, fetchImpl = defaultFetch }) {
   const oddsBlock = [
     `CALIBRATED GEMINI DECISIONS FORECAST (from gemini-decision-1):`,
     `- Expected turnout: ${decisions.expectedHeadcount} / ${decisions.memberOdds.length}`,
@@ -525,9 +527,9 @@ export async function callGeminiAdvisor({ apiKey, dossierText, proposal, decisio
             title: { type: "string", description: "Short actionable tweak headline (3 to 7 words)." },
             detail: { type: "string", description: "One concrete sentence citing real numbers from the BroTime stats." },
             impact: { type: "string", description: "Short badge like '+0.6 expected', 'Protects Adam', or 'Best 5/5 combo'." },
-            day: { type: ["string", "null"], enum: ["Sunday", "Monday", null], description: "Suggested day if this tweak changes the setup, else null." },
-            activity: { type: ["string", "null"], description: "Canonical activity name (e.g. Board Games, Video Games, Disc Golf, Poker, Movie Night, Billiards, Juice/Wine Night) or null." },
-            location: { type: ["string", "null"], description: "Existing location name (e.g. Studio) or null if unchanged/Disc Golf." }
+            day: { type: "string", enum: ["", "Sunday", "Monday"], description: "Suggested day if this tweak changes the setup, otherwise empty string." },
+            activity: { type: "string", description: "Canonical activity name (e.g. Board Games, Video Games, Disc Golf, Poker, Movie Night, Billiards, Juice/Wine Night) or empty string if unchanged." },
+            location: { type: "string", description: "Existing location name (e.g. Studio) or empty string if unchanged or Disc Golf." }
           },
           required: ["title", "detail", "impact", "day", "activity", "location"],
           additionalProperties: false
@@ -553,7 +555,7 @@ export async function callGeminiAdvisor({ apiKey, dossierText, proposal, decisio
         "Use ONLY facts and numbers from the provided dossier and calibrated Decisions API probabilities.",
         "Never invent statistics or dates. Write in crisp, direct plain English with zero corporate buzzwords and zero emojis.",
         "Focus on actionable scheduling tweaks (day, activity, location, or strike-pressure nudges) that increase full-house retention and discourage absences.",
-        `When suggesting a location in a tweak, prefer known locations (${allowedLocations.join(", ") || "Studio"}) or leave null for Disc Golf.`
+        `When suggesting a location in a tweak, prefer known locations (${allowedLocations.join(", ") || "Studio"}) or leave empty string for Disc Golf or unchanged.`
       ].join(" "),
       input: `${dossierText}\n\n${oddsBlock}\n\nReturn the JSON retention briefing for this proposed ${proposal.day} gathering.`,
       generation_config: {
@@ -574,10 +576,10 @@ export async function callGeminiAdvisor({ apiKey, dossierText, proposal, decisio
     data = null;
   }
   if (!response.ok || !data) {
-    throw mapGeminiHttpError(response.status, data, "Gemini could not generate retention recommendations.");
+    throw mapGeminiHttpError("Interactions API", response.status, data, "Gemini could not generate retention recommendations.");
   }
   if (data.status && data.status !== "completed") {
-    throw new ApiError(502, "Gemini did not finish generating the retention briefing.");
+    throw new ApiError(502, `Gemini did not finish generating the retention briefing (status: ${data.status}).`);
   }
 
   const rawText = extractInteractionText(data);
@@ -632,7 +634,7 @@ export async function callGeminiAdvisor({ apiKey, dossierText, proposal, decisio
   };
 }
 
-export async function forecastGathering({ appState, proposal, apiKey, fetchImpl = fetch }) {
+export async function forecastGathering({ appState, proposal, apiKey, fetchImpl = defaultFetch }) {
   const dossier = buildForecastDossier(appState, proposal);
   if (!dossier.membersMeta.length) {
     throw new ApiError(400, "No active members found to forecast.");
@@ -832,7 +834,7 @@ export async function forecastGatheringWithGuard({
   apiKey,
   todayIso,
   dailyLimit = DEFAULT_DAILY_FORECAST_LIMIT,
-  fetchImpl = fetch
+  fetchImpl = defaultFetch
 }) {
   const tablesReady = await ensureForecastTables(db);
   const stateFingerprint = await computeStateFingerprint(appState);

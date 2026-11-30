@@ -697,7 +697,7 @@ test("POST /api/forecast enforces origin, PIN, and GEMINI_API_KEY configuration,
         usage: { total_input_tokens: 420, total_output_tokens: 0, total_tokens: 420 }
       }), { status: 200, headers: { "content-type": "application/json" } });
     }
-    if (url.endsWith("/v1/interactions")) {
+    if (url.endsWith("/v1beta/interactions")) {
       return new Response(JSON.stringify({
         id: "int_123",
         status: "completed",
@@ -724,9 +724,9 @@ test("POST /api/forecast enforces origin, PIN, and GEMINI_API_KEY configuration,
                   title: "Send Adam a 4/5 strike nudge",
                   detail: "Adam is one absence away from owing a beer.",
                   impact: "Protects Adam",
-                  day: null,
-                  activity: null,
-                  location: null
+                  day: "",
+                  activity: "",
+                  location: ""
                 }
               ]
             })
@@ -761,7 +761,7 @@ test("POST /api/forecast enforces origin, PIN, and GEMINI_API_KEY configuration,
   assert.match(calls[0].body.questions.attend_a.instructions, /Adam/);
   assert.equal(calls[0].body.questions.retention_risk.type, "score");
 
-  assert.equal(calls[1].url, "https://generativelanguage.googleapis.com/v1/interactions");
+  assert.equal(calls[1].url, "https://generativelanguage.googleapis.com/v1beta/interactions");
   assert.equal(calls[1].headers["x-goog-api-key"], "test-gemini-key");
   assert.equal(calls[1].headers["Api-Revision"], "2026-05-20");
   assert.equal(calls[1].body.model, "gemini-4-hydrogen");

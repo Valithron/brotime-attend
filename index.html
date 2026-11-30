@@ -5365,7 +5365,8 @@ class Component extends DCLogic {
       body = null;
     }
     if (!response.ok || !body || typeof body !== 'object') {
-      const error = new Error((body && body.error) || fallbackMessage);
+      const fallback = response.status ? `${fallbackMessage} (HTTP ${response.status})` : fallbackMessage;
+      const error = new Error((body && body.error) || fallback);
       error.status = response.status;
       error.authRequired = !!(body && body.authRequired);
       throw error;
