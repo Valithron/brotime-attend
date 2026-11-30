@@ -14,6 +14,7 @@
   node --test scripts/d1-api.test.mjs scripts/share-recap.test.mjs
   ```
 - **Privacy & Safety:** This is a **public** repository. Never commit PIN values, API tokens, email addresses, private Discord chat transcripts, or personal secrets. Never mutate live attendance, strikes, or beer obligations in D1 without explicit user confirmation.
+- **Shared Google Drive Folder (Non-Repo Files):** There is a companion Google Drive folder named **`Brotime Attendance App`** for shared files that do not belong in this public GitHub repository (such as private notes, raw exports, design mockups, planning docs, or cross-agent handoff materials). Agents with Google Drive access should locate it by searching Drive for the folder named `Brotime Attendance App` (do not commit private Drive URLs, IDs, or sensitive contents into the public repo).
 
 ---
 
@@ -33,17 +34,27 @@
 - **Source layout:**
   - `src/app/` contains six ordered modules (`config.js`, `rules.js`, `data.js`, `actions.js`, `selectors.js`, `component.js`) joined into `index.html` by `scripts/build-site.mjs`.
   - `src/template.html` and `src/app.css` define all markup and styling.
-  - `functions/` holds Cloudflare Pages Functions (`_lib/db.js`, `_lib/auth.js`, and `/api/*` endpoints).
-  - `migrations/` holds D1 SQL migrations `0001` through `0008` (all applied to production D1 `brotime-attend-prod`).
+  - `functions/` holds Cloudflare Pages Functions (`_lib/db.js`, `_lib/auth.js`, `_lib/gemini.js`, `_lib/http.js`, and `/api/*` endpoints: `/api/state`, `/api/gatherings`, `/api/payments`, `/api/seasons`, `/api/forecast`, `/api/unlock`, `/api/lock`, `/api/auth/discord`, `/api/auth/discord/callback`, `/api/auth/logout`).
+  - `migrations/` holds D1 SQL migrations `0001` through `0010` (`0009_normalize_billiards.sql` normalizes historical `Pool` entries to `Billiards`; `0010_forecast_cache.sql` creates `forecast_cache` and `ai_daily_usage`).
 - **`x-dc` template rules (important):**
   - **Never put `<sc-for>` inside `<svg>`** — HTML5 foreign-content parsing breaks it. For multi-element SVG charts (multi-line graph, donut pie, radial hero ring), either stack `<svg>` elements inside `<sc-for>` (each containing one `<path>` or `<polyline>`) or compute combined `<path d="...">` strings in `selectors.js`.
   - **Never use negation (`{{!flag}}`) inside `<sc-if>`** — always expose explicit boolean pairs (e.g., `hasEvent` / `noEvent`, `hasClock` / `noClock`).
   - Use `sc-camel-view-box`, `sc-camel-preserve-aspect-ratio`, `sc-camel-on-click`, and `sc-camel-on-change` on template bindings.
 - **SQLite / D1 quirks:**
   - `gatherings.activity` has `COLLATE NOCASE`, so case-only `UPDATE` predicates must use `COLLATE BINARY`.
-  - Local date boundaries (`today`, `paidOn`) use Mountain Time (`America/Denver`).
-- **Auth & Concurrency:**
-  - Reads are public; writes require a valid signed HTTP-only edit cookie (`v2.<nonce>.<exp>.<hmac>`) unlocked via the shared `EDIT_PIN` Cloudflare Pages secret (`functions/_lib/auth.js`, `/api/unlock`, `/api/lock`), same-origin checks, stale-year (`expectedSeasonId`) and optimistic concurrency (`expectedSnapshot`) `409` guards, plus Cloudflare WAF rate limiting on non-GET `/api/*`.
+  - Local date boundaries (`today`, `paidOn`, daily Gemini quota `usage_date`) use Mountain Time (`America/Denver`).
+- **Two-Layer Access Control & Concurrency:**
+  - **Layer 1 — Discord OAuth allowlist lock (`functions/_lib/auth.js`):** Optional; enabled when `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, and `ALLOWED_DISCORD_IDS` (plus `SESSION_SECRET`) are set in Cloudflare Pages secrets. Gates all reads and writes (`/api/state` included) to allowlisted BroTime Discord user IDs via signed HTTP-only `brotime_session` cookies (`v1.<discordId>.<nonce>.<exp>.<hmac>`, 90-day TTL) and a 10-minute `brotime_oauth_state` CSRF cookie. Redirect URI: `https://brotime719.com/api/auth/discord/callback`. Writes and beer payments also record `recorded_by_discord_id` / `reversed_by_discord_id`.
+  - **Layer 2 — Edit PIN lock:** Writes AND `/api/forecast` require a valid signed HTTP-only `brotime_edit` cookie (`v2.<nonce>.<exp>.<hmac>`) unlocked via `EDIT_PIN` (`/api/unlock`, `/api/lock`), same-origin checks, stale-year (`expectedSeasonId`) and optimistic concurrency (`expectedSnapshot`) `409` guards, plus Cloudflare WAF rate limiting on non-GET `/api/*`.
+- **Gemini Full-House Planner & Cloudflare Workers Gotchas (`functions/_lib/gemini.js`):**
+  - Enabled when `GEMINI_API_KEY` is configured in Pages secrets (optional `GEMINI_DAILY_LIMIT`, defaults to `20` fresh calls/day).
+  - **Two-stage pipeline (`POST /api/forecast`):**
+    1. Calibrated per-member show-up odds via Gemini Decisions API (`v1beta/decisions`, model `gemini-decision-1`).
+    2. Concise retention verdict, per-member stat cues, and 2–3 one-click scheduling tweaks via Gemini Interactions API (`v1beta/interactions`, `Api-Revision: 2026-05-20`, primary model `gemini-4-hydrogen` with automatic fallback to `gemini-3.5-flash-lite` on transient `503`/`500`/`429` spikes).
+  - **D1 cache & daily quota (`forecastGatheringWithGuard`):** Computes a SHA-256 fingerprint of full attendance state (`computeStateFingerprint`) + proposed `(day, activity, location)` (`v2` cache key in `forecast_cache`). Cached hits bypass Gemini and do not spend daily quota; fresh calls reserve 1 slot in `ai_daily_usage` and roll it back on upstream failure; state changes prune stale cache rows automatically. `ensureForecastTables` also creates both tables lazily if `0010` hasn't been applied yet.
+  - **Workers pitfalls to remember:**
+    - Never pass bare `fetch` as a callback reference in Cloudflare Workers — always wrap as `(u, i) => fetch(u, i)` to avoid illegal invocation errors.
+    - Return HTTP `422` (never `502`) for Gemini upstream failures so Cloudflare does not replace JSON error responses with an HTML gateway error page.
 
 ---
 
@@ -59,7 +70,7 @@
 - **Categories, Games & Locations:**
   - Canonical Title Case categories: `Video Games`, `Board Games`, `Disc Golf`, `Movie Night`, `Poker`, `Juice/Wine Night`, `Billiards`, `Other` (plus `Unrecorded` and `Skipped` for archive completeness).
   - `Wardogs` is strictly one word (`normalizeGame`).
-  - `Billiards` is the canonical term (normalize `Pool` → `Billiards` across categories, games, display, and `migrations/0009_normalize_billiards.sql`).
+  - `Billiards` is the canonical term (never `Pool`). Normalize `Pool` → `Billiards` across categories (`normalizeActivity`), games (`normalizeGame`), Record form defaults (`DEFAULT_ACTIVITIES` / `DETAIL_META`), History/Recap display (omitting duplicate detail when `game` matches the category, e.g., `Billiards · The Crooked Cue`), Billiards-night notes display, and `migrations/0009_normalize_billiards.sql`.
   - `Pummel Party`, `Star Realms`, `Zombicide`, `Love Letter`, and `Plunder: A Pirate's Life` belong under `Board Games`.
   - `Oliver Parents' House` is the canonical name for Adam & Julian's parents' house.
   - `Unrecorded` is excluded from Category stats and Record chips (kept in overall totals and History). `Skipped` stays off Record chips and Member Strongest/Soft-spot callouts.
@@ -73,6 +84,7 @@
 
 ## 5. Current UI & Visualization Map
 
+- **Access Gate (when Discord OAuth is enabled):** Full-screen Discord sign-in gate before loading `/api/state`, plus Sign out in the Options menu.
 - **Board → Overview:** Strike-glass shelf, full-history drag-scrollable attendance tile matrix (pinned right to latest dates, sticky member names, `'YY` year-change markers, clicking any tile opens and smoothly scrolls to that card in History), recent gatherings, and Copy Weekly Recap.
 - **Board → Trends:**
   - KPI strip (`Gatherings`, `Avg Turnout`, `Full Houses`, `Full Streak`)
@@ -86,6 +98,7 @@
   - **Games** & **Disc Golf:** Separate clickable unit-tile rows (flying-disc icon on Disc Golf)
   - **Co-Attendance:** 5×5 (or 6×6) pair overlap matrix
   - **Typical Headcount:** Clickable brick histogram by group size
+- **Board → Planner:** Dedicated Full-House Planner & Turnout Forecaster pill (`Overview` / `Trends` / `Planner`). Dark-surface toolbar with subtle amber box outlines for proposing Day (`Sun`/`Mon`), Activity, and Location; displays expected headcount, 5/5 full-house odds, risk level, retention verdict, per-member show-up bars with concise stat cues, one-click scheduling tweak cards, and cache/daily-quota feedback.
 - **Members:**
   - Hero card with strike glass, beer pints, and curved **pie-slice Hero Ring** (subdivides into `N` curved arcs around 360°; cream attended, amber current streak, coral beer, dark track misses)
   - Strongest / Soft-spot callout, clickable attendance tile strip with streak highlights, and running attendance sparkline vs. group average

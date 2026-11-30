@@ -26,7 +26,7 @@ Open `http://localhost:8000`. Do not open `index.html` directly via `file://`.
 - `src/app/` contains the six application modules (`config.js`, `rules.js`, `data.js`, `actions.js`, `selectors.js`, `component.js`).
 - `src/app.css` and `src/template.html` hold the presentation, monochrome SVG sprite, and view structure.
 - `functions/` holds the Cloudflare Pages Functions API (`/api/state`, `/api/gatherings`, `/api/payments`, `/api/seasons`, `/api/forecast`, `/api/unlock`, `/api/lock`, `/api/auth/discord`, `/api/auth/discord/callback`, `/api/auth/logout`) and helpers (`_lib/db.js`, `_lib/auth.js`, `_lib/gemini.js`).
-- `migrations/` contains D1 SQL migrations `0001` through `0010` (initial schema, event details, Discord historical import, multi-activity gatherings, category/backfill cleanup, forecast cache and daily Gemini quota).
+- `migrations/` contains D1 SQL migrations `0001` through `0010` (initial schema, event details, Discord historical import, multi-activity gatherings, category/backfill cleanup, Billiards normalization, and forecast cache/daily Gemini quota).
 - `AGENTS.md` contains detailed design guidelines, domain rules, technical gotchas, and visual inventory for collaborating agents.
 
 ## Features
