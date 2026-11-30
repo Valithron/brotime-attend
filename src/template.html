@@ -167,11 +167,11 @@
       <section class="page" data-view-root="board" aria-label="Board">
         <div class="board-bar">
           <div class="chips" role="group" aria-label="Board view">
-            <sc-for list="{{boardModes}}" as="m" hint-placeholder-count="2">
+            <sc-for list="{{boardModes}}" as="m" hint-placeholder-count="3">
               <button class="chip {{m.cls}}" sc-camel-on-click="{{m.pick}}" aria-pressed="{{m.on}}" data-action="board-mode" data-mode="{{m.key}}">{{m.label}}</button>
             </sc-for>
           </div>
-          <sc-if value="{{isAllTime}}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{showAlumniToggle}}" hint-placeholder-val="{{ false }}">
             <button class="chip {{alumniCls}}" sc-camel-on-click="{{toggleAlumni}}" aria-pressed="{{showAlumni}}" data-action="toggle-alumni">Show alumni</button>
           </sc-if>
         </div>
@@ -288,114 +288,6 @@
           </div>
 
           <div class="trends-grid">
-            <div class="panel span-2 planner-panel" data-planner-root>
-              <div class="planner-hd">
-                <h3 class="panel-hd"><svg class="i hd-ico" aria-hidden="true"><use href="#i-forecast"></use></svg>Full-House Planner</h3>
-                <div class="planner-hd-meta">
-                  <sc-if value="{{trends.planner.hasResult}}" hint-placeholder-val="{{ false }}">
-                    <span class="planner-meta">{{trends.planner.setupSummary}}</span>
-                  </sc-if>
-                  <sc-if value="{{trends.planner.hasQuota}}" hint-placeholder-val="{{ false }}">
-                    <span class="planner-quota num">{{trends.planner.quotaText}}</span>
-                  </sc-if>
-                </div>
-              </div>
-
-              <div class="planner-controls">
-                <div class="planner-days" role="group" aria-label="Proposed day">
-                  <sc-for list="{{trends.planner.days}}" as="d" hint-placeholder-count="2">
-                    <button class="chip {{d.cls}}" sc-camel-on-click="{{d.pick}}" aria-pressed="{{d.on}}" data-action="planner-day" data-value="{{d.key}}">{{d.label}}</button>
-                  </sc-for>
-                </div>
-                <select class="detail-select planner-sel" value="{{trends.planner.activity}}" sc-camel-on-change="{{setPlannerActivity}}" aria-label="Proposed activity" data-field="planner-activity">
-                  <option value="">Any activity</option>
-                  <sc-for list="{{trends.planner.activityOptions}}" as="opt" hint-placeholder-count="8"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
-                </select>
-                <sc-if value="{{trends.planner.showLocation}}" hint-placeholder-val="{{ true }}">
-                  <select class="detail-select planner-sel" value="{{trends.planner.location}}" sc-camel-on-change="{{setPlannerLocation}}" aria-label="Proposed location" data-field="planner-location">
-                    <option value="">Any location</option>
-                    <sc-for list="{{trends.planner.locationOptions}}" as="opt" hint-placeholder-count="8"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
-                  </select>
-                </sc-if>
-                <sc-if value="{{trends.planner.isDiscGolf}}" hint-placeholder-val="{{ false }}">
-                  <span class="planner-loc-tag">Away · Course</span>
-                </sc-if>
-                <button class="btn pri planner-go" disabled="{{trends.planner.btnDisabled}}" sc-camel-on-click="{{trends.planner.run}}" data-action="run-forecast">{{trends.planner.btnLabel}}</button>
-              </div>
-
-              <sc-if value="{{trends.planner.showSetupNote}}" hint-placeholder-val="{{ false }}">
-                <div class="planner-note" role="status">Add <code>GEMINI_API_KEY</code> in Cloudflare Pages settings to enable live turnout forecasts.</div>
-              </sc-if>
-
-              <sc-if value="{{trends.planner.hasError}}" hint-placeholder-val="{{ false }}">
-                <div class="planner-err" role="alert">{{trends.planner.errorText}}</div>
-              </sc-if>
-
-              <sc-if value="{{trends.planner.hasResult}}" hint-placeholder-val="{{ false }}">
-                <div class="planner-out">
-                  <div class="planner-kpis">
-                    <div class="planner-kpi">
-                      <span class="planner-kl">Expected</span>
-                      <span class="planner-kv num">{{trends.planner.expectedText}}</span>
-                    </div>
-                    <div class="planner-kpi">
-                      <span class="planner-kl">Full House</span>
-                      <span class="planner-kv num {{trends.planner.fullHouseCls}}">{{trends.planner.fullHouseText}}</span>
-                    </div>
-                    <div class="planner-kpi">
-                      <span class="planner-kl">Absence Risk</span>
-                      <span class="planner-kv {{trends.planner.riskCls}}">{{trends.planner.riskLabel}}</span>
-                    </div>
-                  </div>
-
-                  <sc-if value="{{trends.planner.hasVerdict}}" hint-placeholder-val="{{ false }}">
-                    <p class="planner-verdict">{{trends.planner.verdict}}</p>
-                  </sc-if>
-
-                  <div class="planner-body">
-                    <div class="planner-odds" role="list" aria-label="Predicted member attendance">
-                      <sc-for list="{{trends.planner.members}}" as="m" hint-placeholder-count="5">
-                        <div class="planner-mrow {{m.tierCls}}" role="listitem" aria-label="{{m.aria}}">
-                          <div class="planner-mtop">
-                            <button class="planner-mnm" sc-camel-on-click="{{m.open}}" data-action="open-member" data-member="{{m.id}}">
-                              <span>{{m.name}}</span>
-                              <sc-if value="{{m.hasStrikeWarn}}" hint-placeholder-val="{{ false }}">
-                                <span class="planner-st num {{m.strikeCls}}" title="Live strikes">{{m.strikeText}}</span>
-                              </sc-if>
-                            </button>
-                            <span class="planner-track" aria-hidden="true"><span class="planner-bar" style="width: {{m.barW}}"></span></span>
-                            <span class="planner-mpct num">{{m.pctText}}</span>
-                          </div>
-                          <sc-if value="{{m.hasFactor}}" hint-placeholder-val="{{ false }}">
-                            <span class="planner-mfac">{{m.factor}}</span>
-                          </sc-if>
-                        </div>
-                      </sc-for>
-                    </div>
-
-                    <sc-if value="{{trends.planner.hasTweaks}}" hint-placeholder-val="{{ false }}">
-                      <div class="planner-tweaks" role="list" aria-label="Retention tweaks">
-                        <sc-for list="{{trends.planner.tweaks}}" as="t" hint-placeholder-count="3">
-                          <div class="planner-tw" role="listitem">
-                            <div class="planner-tw-top">
-                              <span class="planner-tw-title">{{t.title}}</span>
-                              <sc-if value="{{t.hasImpact}}" hint-placeholder-val="{{ false }}">
-                                <span class="planner-tw-imp">{{t.impact}}</span>
-                              </sc-if>
-                            </div>
-                            <p class="planner-tw-det">{{t.detail}}</p>
-                            <sc-if value="{{t.canApply}}" hint-placeholder-val="{{ false }}">
-                              <button class="btn planner-try" sc-camel-on-click="{{t.apply}}" data-action="try-planner-tweak">{{t.applyLabel}}</button>
-                            </sc-if>
-                          </div>
-                        </sc-for>
-                      </div>
-                    </sc-if>
-                  </div>
-                </div>
-              </sc-if>
-            </div>
-
             <sc-if value="{{trends.contrib.hasContrib}}" hint-placeholder-val="{{ false }}">
               <div class="panel span-2 contrib-panel">
                 <h3 class="panel-hd">Weekly Rhythm</h3>
@@ -689,6 +581,120 @@
                     </div>
                   </sc-for>
                 </div>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{showBoardPlanner}}" hint-placeholder-val="{{ false }}">
+          <div class="planner-page" data-planner-root>
+            <div class="panel planner-bar">
+              <div class="planner-controls">
+                <div class="planner-days" role="group" aria-label="Proposed day">
+                  <sc-for list="{{planner.days}}" as="d" hint-placeholder-count="2">
+                    <button class="chip {{d.cls}}" sc-camel-on-click="{{d.pick}}" aria-pressed="{{d.on}}" data-action="planner-day" data-value="{{d.key}}">{{d.label}}</button>
+                  </sc-for>
+                </div>
+                <select class="detail-select planner-sel" value="{{planner.activity}}" sc-camel-on-change="{{setPlannerActivity}}" aria-label="Proposed activity" data-field="planner-activity">
+                  <option value="">Any activity</option>
+                  <sc-for list="{{planner.activityOptions}}" as="opt" hint-placeholder-count="8"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
+                </select>
+                <sc-if value="{{planner.showLocation}}" hint-placeholder-val="{{ true }}">
+                  <select class="detail-select planner-sel" value="{{planner.location}}" sc-camel-on-change="{{setPlannerLocation}}" aria-label="Proposed location" data-field="planner-location">
+                    <option value="">Any location</option>
+                    <sc-for list="{{planner.locationOptions}}" as="opt" hint-placeholder-count="8"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
+                  </select>
+                </sc-if>
+                <sc-if value="{{planner.isDiscGolf}}" hint-placeholder-val="{{ false }}">
+                  <span class="planner-loc-tag">Away · Course</span>
+                </sc-if>
+                <button class="btn pri planner-go" disabled="{{planner.btnDisabled}}" sc-camel-on-click="{{planner.run}}" data-action="run-forecast">{{planner.btnLabel}}</button>
+                <sc-if value="{{planner.hasQuota}}" hint-placeholder-val="{{ false }}">
+                  <span class="planner-quota num">{{planner.quotaText}}</span>
+                </sc-if>
+              </div>
+              <sc-if value="{{planner.showSetupNote}}" hint-placeholder-val="{{ false }}">
+                <div class="planner-note" role="status">Add <code>GEMINI_API_KEY</code> in Cloudflare Pages settings to enable forecasts.</div>
+              </sc-if>
+              <sc-if value="{{planner.hasError}}" hint-placeholder-val="{{ false }}">
+                <div class="planner-err" role="alert">{{planner.errorText}}</div>
+              </sc-if>
+            </div>
+
+            <sc-if value="{{planner.noResult}}" hint-placeholder-val="{{ true }}">
+              <div class="panel planner-empty">
+                <svg class="i" aria-hidden="true"><use href="#i-forecast"></use></svg>
+                <p>Pick a day, activity, and spot to forecast turnout.</p>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{planner.hasResult}}" hint-placeholder-val="{{ false }}">
+              <div class="kpi-grid planner-kpis">
+                <div class="kpi">
+                  <span class="kpi-lbl">Expected</span>
+                  <span class="kpi-val num">{{planner.expectedText}}</span>
+                </div>
+                <div class="kpi">
+                  <span class="kpi-lbl">Full House</span>
+                  <span class="kpi-val num planner-kv {{planner.fullHouseCls}}">{{planner.fullHouseText}}</span>
+                </div>
+                <div class="kpi">
+                  <span class="kpi-lbl">Absence Risk</span>
+                  <span class="kpi-val planner-kv {{planner.riskCls}}">{{planner.riskLabel}}</span>
+                </div>
+              </div>
+
+              <sc-if value="{{planner.hasVerdict}}" hint-placeholder-val="{{ false }}">
+                <p class="planner-verdict">{{planner.verdict}}</p>
+              </sc-if>
+
+              <div class="planner-grid">
+                <div class="panel planner-card">
+                  <h3 class="panel-hd">Attendance Odds</h3>
+                  <div class="planner-odds" role="list" aria-label="Predicted member attendance">
+                    <sc-for list="{{planner.members}}" as="m" hint-placeholder-count="5">
+                      <div class="planner-mrow {{m.tierCls}}" role="listitem" aria-label="{{m.aria}}">
+                        <div class="planner-mtop">
+                          <button class="planner-mnm" sc-camel-on-click="{{m.open}}" data-action="open-member" data-member="{{m.id}}">
+                            <span>{{m.name}}</span>
+                            <sc-if value="{{m.hasStrikeWarn}}" hint-placeholder-val="{{ false }}">
+                              <span class="planner-st num {{m.strikeCls}}" title="Live strikes">{{m.strikeText}}</span>
+                            </sc-if>
+                          </button>
+                          <span class="planner-track" aria-hidden="true"><span class="planner-bar" style="width: {{m.barW}}"></span></span>
+                          <span class="planner-mpct num">{{m.pctText}}</span>
+                        </div>
+                        <sc-if value="{{m.hasFactor}}" hint-placeholder-val="{{ false }}">
+                          <span class="planner-mfac">{{m.factor}}</span>
+                        </sc-if>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+
+                <sc-if value="{{planner.hasTweaks}}" hint-placeholder-val="{{ false }}">
+                  <div class="panel planner-card">
+                    <h3 class="panel-hd">Better Odds</h3>
+                    <div class="planner-tweaks" role="list" aria-label="Retention tweaks">
+                      <sc-for list="{{planner.tweaks}}" as="t" hint-placeholder-count="3">
+                        <div class="planner-tw" role="listitem">
+                          <div class="planner-tw-main">
+                            <div class="planner-tw-top">
+                              <span class="planner-tw-title">{{t.title}}</span>
+                              <sc-if value="{{t.hasImpact}}" hint-placeholder-val="{{ false }}">
+                                <span class="planner-tw-imp">{{t.impact}}</span>
+                              </sc-if>
+                            </div>
+                            <p class="planner-tw-det">{{t.detail}}</p>
+                          </div>
+                          <sc-if value="{{t.canApply}}" hint-placeholder-val="{{ false }}">
+                            <button class="btn planner-try" sc-camel-on-click="{{t.apply}}" data-action="try-planner-tweak">{{t.applyLabel}}</button>
+                          </sc-if>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+                </sc-if>
               </div>
             </sc-if>
           </div>

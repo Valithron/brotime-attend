@@ -64,7 +64,7 @@ const ACTIONS = {
     if (p.view === 'record' && S.view !== 'record') return { patch: { view: 'record', menu: null, confirmDel: false, form: blankForm(S.today) } };
     return { patch: { view: p.view, menu: null, confirmDel: false } };
   },
-  setBoardMode: (S, p) => ({ patch: { boardMode: p.mode === 'trends' ? 'trends' : 'overview', raceFocus: null } }),
+  setBoardMode: (S, p) => ({ patch: { boardMode: p.mode === 'trends' || p.mode === 'planner' ? p.mode : 'overview', raceFocus: null } }),
   setPlannerField: (S, p) => {
     const cur = S.planner || { day: 'Sunday', activity: '', location: '', busy: false, error: '', result: null };
     const next = { ...cur, [p.field]: p.value, error: '' };

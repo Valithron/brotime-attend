@@ -900,13 +900,9 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 .auth-notice{width:100%;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,138,102,.45);background:rgba(255,138,102,.08);color:var(--co);font-size:14px;line-height:1.4}
 .auth-btn{width:100%;margin-top:6px;text-decoration:none}
 
-/* ---------- trends: Full-House Planner & Turnout Forecaster ---------- */
-.planner-panel{display:flex;flex-direction:column;gap:14px}
-.planner-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.planner-hd .panel-hd{margin:0;display:inline-flex;align-items:center;gap:8px}
-.planner-hd-meta{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
-.planner-meta{color:var(--mu);font-size:13px;font-weight:600;letter-spacing:.02em}
-.planner-quota{color:var(--faint);font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;border:1px solid var(--line);background:var(--s2)}
+/* ---------- board: Planner tab ---------- */
+.planner-page{display:flex;flex-direction:column;gap:16px}
+.planner-bar{display:flex;flex-direction:column;gap:12px}
 .planner-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .planner-days{display:inline-flex;gap:6px;flex:none}
 .planner-days .chip{min-height:42px;padding:0 14px}
@@ -914,21 +910,23 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 .planner-sel:focus{border-color:var(--am);outline:none}
 .planner-loc-tag{min-height:42px;padding:0 14px;border-radius:12px;border:1px dashed var(--line-2);color:var(--mu);display:inline-flex;align-items:center;font-size:14px;font-weight:600}
 .planner-go{min-height:42px;padding:0 20px;flex:none}
+.planner-quota{margin-left:auto;color:var(--faint);font-size:12px;font-weight:600;padding:4px 9px;border-radius:99px;border:1px solid var(--line);background:var(--s2);white-space:nowrap}
 .planner-note{padding:10px 12px;border-radius:12px;border:1px dashed var(--line-2);color:var(--mu);font-size:14px;line-height:1.45}
 .planner-note code{color:var(--am);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
 .planner-err{padding:10px 12px;border-radius:12px;border:1px solid rgba(255,138,102,.45);background:rgba(255,138,102,.08);color:var(--co);font-size:14px}
-.planner-out{display:flex;flex-direction:column;gap:16px;padding-top:12px;border-top:1px solid var(--line)}
-.planner-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.planner-kpi{background:var(--s2);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:flex;flex-direction:column;gap:4px}
-.planner-kl{color:var(--mu);font:700 12px/1 var(--f-body);text-transform:uppercase;letter-spacing:.07em}
-.planner-kv{font:700 28px/1 var(--f-disp);color:var(--tx)}
+.planner-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:42px 20px;text-align:center;color:var(--mu)}
+.planner-empty .i{width:28px;height:28px;color:var(--faint)}
+.planner-empty p{margin:0;font-size:15px}
+.planner-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
 .planner-kv.full,.planner-kv.low{color:var(--am)}
 .planner-kv.risk,.planner-kv.high{color:var(--co)}
 .planner-kv.mid,.planner-kv.moderate{color:var(--tx)}
-.planner-verdict{margin:0;color:var(--tx);font-size:15px;line-height:1.45}
-.planner-body{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.planner-verdict{margin:0;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--am);border-radius:var(--r);background:var(--s1);color:var(--tx);font-size:15px;line-height:1.4}
+.planner-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.planner-card{display:flex;flex-direction:column;gap:12px}
+.planner-card .panel-hd{margin:0}
 .planner-odds{display:flex;flex-direction:column;gap:12px}
-.planner-mrow{display:flex;flex-direction:column;gap:4px}
+.planner-mrow{display:flex;flex-direction:column;gap:3px}
 .planner-mtop{display:grid;grid-template-columns:minmax(96px,118px) minmax(0,1fr) 44px;align-items:center;gap:10px}
 .planner-mnm{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--tx);font-size:14px;min-width:0}
 .planner-mnm:hover{color:var(--am)}
@@ -943,17 +941,19 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 .planner-mrow.risk .planner-mpct{color:var(--co)}
 .planner-mfac{color:var(--mu);font-size:13px;line-height:1.35}
 .planner-tweaks{display:flex;flex-direction:column;gap:10px}
-.planner-tw{background:var(--s2);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
-.planner-tw-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.planner-tw{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--s2);border:1px solid var(--line);border-radius:var(--r);padding:11px 13px}
+.planner-tw-main{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.planner-tw-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .planner-tw-title{font-weight:700;color:var(--tx);font-size:14px}
 .planner-tw-imp{color:var(--am);font:700 13px/1 var(--f-disp);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
-.planner-tw-det{margin:0;color:var(--mu);font-size:13px;line-height:1.4}
-.planner-try{align-self:flex-start;min-height:34px;padding:0 12px;font-size:13px;border-radius:10px;margin-top:2px}
+.planner-tw-det{margin:0;color:var(--mu);font-size:13px;line-height:1.35}
+.planner-try{flex:none;min-height:34px;padding:0 12px;font-size:13px;border-radius:10px}
 
 @media (max-width:860px){
   .trends-grid{grid-template-columns:minmax(0,1fr)}
   .trends-grid .span-2{grid-column:auto}
-  .planner-body{grid-template-columns:minmax(0,1fr)}
+  .planner-grid{grid-template-columns:minmax(0,1fr)}
+  .planner-quota{margin-left:0}
   .unit-rows.unit-two{grid-template-columns:minmax(0,1fr);gap:9px}
   .abar .l{flex:0 0 108px}
   .race-wrap{grid-template-columns:minmax(0,1fr) 114px;gap:6px}
@@ -963,9 +963,9 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
   .vcol-val{font-size:12px}
 }
 @media (max-width:520px){
-  .planner-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-  .planner-kpi{padding:10px}
-  .planner-kv{font-size:22px}
+  .planner-kpis{gap:8px}
+  .planner-kpis .kpi{padding:12px}
+  .planner-kpis .kpi-val{font-size:26px}
   .planner-mtop{grid-template-columns:minmax(84px,104px) minmax(0,1fr) 38px;gap:8px}
   .vcol-short{display:none}
   .vcol-letter{display:inline}
@@ -1146,11 +1146,11 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
       <section class="page" data-view-root="board" aria-label="Board">
         <div class="board-bar">
           <div class="chips" role="group" aria-label="Board view">
-            <sc-for list="{{boardModes}}" as="m" hint-placeholder-count="2">
+            <sc-for list="{{boardModes}}" as="m" hint-placeholder-count="3">
               <button class="chip {{m.cls}}" sc-camel-on-click="{{m.pick}}" aria-pressed="{{m.on}}" data-action="board-mode" data-mode="{{m.key}}">{{m.label}}</button>
             </sc-for>
           </div>
-          <sc-if value="{{isAllTime}}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{showAlumniToggle}}" hint-placeholder-val="{{ false }}">
             <button class="chip {{alumniCls}}" sc-camel-on-click="{{toggleAlumni}}" aria-pressed="{{showAlumni}}" data-action="toggle-alumni">Show alumni</button>
           </sc-if>
         </div>
@@ -1267,114 +1267,6 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
           </div>
 
           <div class="trends-grid">
-            <div class="panel span-2 planner-panel" data-planner-root>
-              <div class="planner-hd">
-                <h3 class="panel-hd"><svg class="i hd-ico" aria-hidden="true"><use href="#i-forecast"></use></svg>Full-House Planner</h3>
-                <div class="planner-hd-meta">
-                  <sc-if value="{{trends.planner.hasResult}}" hint-placeholder-val="{{ false }}">
-                    <span class="planner-meta">{{trends.planner.setupSummary}}</span>
-                  </sc-if>
-                  <sc-if value="{{trends.planner.hasQuota}}" hint-placeholder-val="{{ false }}">
-                    <span class="planner-quota num">{{trends.planner.quotaText}}</span>
-                  </sc-if>
-                </div>
-              </div>
-
-              <div class="planner-controls">
-                <div class="planner-days" role="group" aria-label="Proposed day">
-                  <sc-for list="{{trends.planner.days}}" as="d" hint-placeholder-count="2">
-                    <button class="chip {{d.cls}}" sc-camel-on-click="{{d.pick}}" aria-pressed="{{d.on}}" data-action="planner-day" data-value="{{d.key}}">{{d.label}}</button>
-                  </sc-for>
-                </div>
-                <select class="detail-select planner-sel" value="{{trends.planner.activity}}" sc-camel-on-change="{{setPlannerActivity}}" aria-label="Proposed activity" data-field="planner-activity">
-                  <option value="">Any activity</option>
-                  <sc-for list="{{trends.planner.activityOptions}}" as="opt" hint-placeholder-count="8"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
-                </select>
-                <sc-if value="{{trends.planner.showLocation}}" hint-placeholder-val="{{ true }}">
-                  <select class="detail-select planner-sel" value="{{trends.planner.location}}" sc-camel-on-change="{{setPlannerLocation}}" aria-label="Proposed location" data-field="planner-location">
-                    <option value="">Any location</option>
-                    <sc-for list="{{trends.planner.locationOptions}}" as="opt" hint-placeholder-count="8"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
-                  </select>
-                </sc-if>
-                <sc-if value="{{trends.planner.isDiscGolf}}" hint-placeholder-val="{{ false }}">
-                  <span class="planner-loc-tag">Away · Course</span>
-                </sc-if>
-                <button class="btn pri planner-go" disabled="{{trends.planner.btnDisabled}}" sc-camel-on-click="{{trends.planner.run}}" data-action="run-forecast">{{trends.planner.btnLabel}}</button>
-              </div>
-
-              <sc-if value="{{trends.planner.showSetupNote}}" hint-placeholder-val="{{ false }}">
-                <div class="planner-note" role="status">Add <code>GEMINI_API_KEY</code> in Cloudflare Pages settings to enable live turnout forecasts.</div>
-              </sc-if>
-
-              <sc-if value="{{trends.planner.hasError}}" hint-placeholder-val="{{ false }}">
-                <div class="planner-err" role="alert">{{trends.planner.errorText}}</div>
-              </sc-if>
-
-              <sc-if value="{{trends.planner.hasResult}}" hint-placeholder-val="{{ false }}">
-                <div class="planner-out">
-                  <div class="planner-kpis">
-                    <div class="planner-kpi">
-                      <span class="planner-kl">Expected</span>
-                      <span class="planner-kv num">{{trends.planner.expectedText}}</span>
-                    </div>
-                    <div class="planner-kpi">
-                      <span class="planner-kl">Full House</span>
-                      <span class="planner-kv num {{trends.planner.fullHouseCls}}">{{trends.planner.fullHouseText}}</span>
-                    </div>
-                    <div class="planner-kpi">
-                      <span class="planner-kl">Absence Risk</span>
-                      <span class="planner-kv {{trends.planner.riskCls}}">{{trends.planner.riskLabel}}</span>
-                    </div>
-                  </div>
-
-                  <sc-if value="{{trends.planner.hasVerdict}}" hint-placeholder-val="{{ false }}">
-                    <p class="planner-verdict">{{trends.planner.verdict}}</p>
-                  </sc-if>
-
-                  <div class="planner-body">
-                    <div class="planner-odds" role="list" aria-label="Predicted member attendance">
-                      <sc-for list="{{trends.planner.members}}" as="m" hint-placeholder-count="5">
-                        <div class="planner-mrow {{m.tierCls}}" role="listitem" aria-label="{{m.aria}}">
-                          <div class="planner-mtop">
-                            <button class="planner-mnm" sc-camel-on-click="{{m.open}}" data-action="open-member" data-member="{{m.id}}">
-                              <span>{{m.name}}</span>
-                              <sc-if value="{{m.hasStrikeWarn}}" hint-placeholder-val="{{ false }}">
-                                <span class="planner-st num {{m.strikeCls}}" title="Live strikes">{{m.strikeText}}</span>
-                              </sc-if>
-                            </button>
-                            <span class="planner-track" aria-hidden="true"><span class="planner-bar" style="width: {{m.barW}}"></span></span>
-                            <span class="planner-mpct num">{{m.pctText}}</span>
-                          </div>
-                          <sc-if value="{{m.hasFactor}}" hint-placeholder-val="{{ false }}">
-                            <span class="planner-mfac">{{m.factor}}</span>
-                          </sc-if>
-                        </div>
-                      </sc-for>
-                    </div>
-
-                    <sc-if value="{{trends.planner.hasTweaks}}" hint-placeholder-val="{{ false }}">
-                      <div class="planner-tweaks" role="list" aria-label="Retention tweaks">
-                        <sc-for list="{{trends.planner.tweaks}}" as="t" hint-placeholder-count="3">
-                          <div class="planner-tw" role="listitem">
-                            <div class="planner-tw-top">
-                              <span class="planner-tw-title">{{t.title}}</span>
-                              <sc-if value="{{t.hasImpact}}" hint-placeholder-val="{{ false }}">
-                                <span class="planner-tw-imp">{{t.impact}}</span>
-                              </sc-if>
-                            </div>
-                            <p class="planner-tw-det">{{t.detail}}</p>
-                            <sc-if value="{{t.canApply}}" hint-placeholder-val="{{ false }}">
-                              <button class="btn planner-try" sc-camel-on-click="{{t.apply}}" data-action="try-planner-tweak">{{t.applyLabel}}</button>
-                            </sc-if>
-                          </div>
-                        </sc-for>
-                      </div>
-                    </sc-if>
-                  </div>
-                </div>
-              </sc-if>
-            </div>
-
             <sc-if value="{{trends.contrib.hasContrib}}" hint-placeholder-val="{{ false }}">
               <div class="panel span-2 contrib-panel">
                 <h3 class="panel-hd">Weekly Rhythm</h3>
@@ -1668,6 +1560,120 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
                     </div>
                   </sc-for>
                 </div>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{showBoardPlanner}}" hint-placeholder-val="{{ false }}">
+          <div class="planner-page" data-planner-root>
+            <div class="panel planner-bar">
+              <div class="planner-controls">
+                <div class="planner-days" role="group" aria-label="Proposed day">
+                  <sc-for list="{{planner.days}}" as="d" hint-placeholder-count="2">
+                    <button class="chip {{d.cls}}" sc-camel-on-click="{{d.pick}}" aria-pressed="{{d.on}}" data-action="planner-day" data-value="{{d.key}}">{{d.label}}</button>
+                  </sc-for>
+                </div>
+                <select class="detail-select planner-sel" value="{{planner.activity}}" sc-camel-on-change="{{setPlannerActivity}}" aria-label="Proposed activity" data-field="planner-activity">
+                  <option value="">Any activity</option>
+                  <sc-for list="{{planner.activityOptions}}" as="opt" hint-placeholder-count="8"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
+                </select>
+                <sc-if value="{{planner.showLocation}}" hint-placeholder-val="{{ true }}">
+                  <select class="detail-select planner-sel" value="{{planner.location}}" sc-camel-on-change="{{setPlannerLocation}}" aria-label="Proposed location" data-field="planner-location">
+                    <option value="">Any location</option>
+                    <sc-for list="{{planner.locationOptions}}" as="opt" hint-placeholder-count="8"><option value="{{opt.name}}">{{opt.name}}</option></sc-for>
+                  </select>
+                </sc-if>
+                <sc-if value="{{planner.isDiscGolf}}" hint-placeholder-val="{{ false }}">
+                  <span class="planner-loc-tag">Away · Course</span>
+                </sc-if>
+                <button class="btn pri planner-go" disabled="{{planner.btnDisabled}}" sc-camel-on-click="{{planner.run}}" data-action="run-forecast">{{planner.btnLabel}}</button>
+                <sc-if value="{{planner.hasQuota}}" hint-placeholder-val="{{ false }}">
+                  <span class="planner-quota num">{{planner.quotaText}}</span>
+                </sc-if>
+              </div>
+              <sc-if value="{{planner.showSetupNote}}" hint-placeholder-val="{{ false }}">
+                <div class="planner-note" role="status">Add <code>GEMINI_API_KEY</code> in Cloudflare Pages settings to enable forecasts.</div>
+              </sc-if>
+              <sc-if value="{{planner.hasError}}" hint-placeholder-val="{{ false }}">
+                <div class="planner-err" role="alert">{{planner.errorText}}</div>
+              </sc-if>
+            </div>
+
+            <sc-if value="{{planner.noResult}}" hint-placeholder-val="{{ true }}">
+              <div class="panel planner-empty">
+                <svg class="i" aria-hidden="true"><use href="#i-forecast"></use></svg>
+                <p>Pick a day, activity, and spot to forecast turnout.</p>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{planner.hasResult}}" hint-placeholder-val="{{ false }}">
+              <div class="kpi-grid planner-kpis">
+                <div class="kpi">
+                  <span class="kpi-lbl">Expected</span>
+                  <span class="kpi-val num">{{planner.expectedText}}</span>
+                </div>
+                <div class="kpi">
+                  <span class="kpi-lbl">Full House</span>
+                  <span class="kpi-val num planner-kv {{planner.fullHouseCls}}">{{planner.fullHouseText}}</span>
+                </div>
+                <div class="kpi">
+                  <span class="kpi-lbl">Absence Risk</span>
+                  <span class="kpi-val planner-kv {{planner.riskCls}}">{{planner.riskLabel}}</span>
+                </div>
+              </div>
+
+              <sc-if value="{{planner.hasVerdict}}" hint-placeholder-val="{{ false }}">
+                <p class="planner-verdict">{{planner.verdict}}</p>
+              </sc-if>
+
+              <div class="planner-grid">
+                <div class="panel planner-card">
+                  <h3 class="panel-hd">Attendance Odds</h3>
+                  <div class="planner-odds" role="list" aria-label="Predicted member attendance">
+                    <sc-for list="{{planner.members}}" as="m" hint-placeholder-count="5">
+                      <div class="planner-mrow {{m.tierCls}}" role="listitem" aria-label="{{m.aria}}">
+                        <div class="planner-mtop">
+                          <button class="planner-mnm" sc-camel-on-click="{{m.open}}" data-action="open-member" data-member="{{m.id}}">
+                            <span>{{m.name}}</span>
+                            <sc-if value="{{m.hasStrikeWarn}}" hint-placeholder-val="{{ false }}">
+                              <span class="planner-st num {{m.strikeCls}}" title="Live strikes">{{m.strikeText}}</span>
+                            </sc-if>
+                          </button>
+                          <span class="planner-track" aria-hidden="true"><span class="planner-bar" style="width: {{m.barW}}"></span></span>
+                          <span class="planner-mpct num">{{m.pctText}}</span>
+                        </div>
+                        <sc-if value="{{m.hasFactor}}" hint-placeholder-val="{{ false }}">
+                          <span class="planner-mfac">{{m.factor}}</span>
+                        </sc-if>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+
+                <sc-if value="{{planner.hasTweaks}}" hint-placeholder-val="{{ false }}">
+                  <div class="panel planner-card">
+                    <h3 class="panel-hd">Better Odds</h3>
+                    <div class="planner-tweaks" role="list" aria-label="Retention tweaks">
+                      <sc-for list="{{planner.tweaks}}" as="t" hint-placeholder-count="3">
+                        <div class="planner-tw" role="listitem">
+                          <div class="planner-tw-main">
+                            <div class="planner-tw-top">
+                              <span class="planner-tw-title">{{t.title}}</span>
+                              <sc-if value="{{t.hasImpact}}" hint-placeholder-val="{{ false }}">
+                                <span class="planner-tw-imp">{{t.impact}}</span>
+                              </sc-if>
+                            </div>
+                            <p class="planner-tw-det">{{t.detail}}</p>
+                          </div>
+                          <sc-if value="{{t.canApply}}" hint-placeholder-val="{{ false }}">
+                            <button class="btn planner-try" sc-camel-on-click="{{t.apply}}" data-action="try-planner-tweak">{{t.applyLabel}}</button>
+                          </sc-if>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+                </sc-if>
               </div>
             </sc-if>
           </div>
@@ -2881,7 +2887,7 @@ const ACTIONS = {
     if (p.view === 'record' && S.view !== 'record') return { patch: { view: 'record', menu: null, confirmDel: false, form: blankForm(S.today) } };
     return { patch: { view: p.view, menu: null, confirmDel: false } };
   },
-  setBoardMode: (S, p) => ({ patch: { boardMode: p.mode === 'trends' ? 'trends' : 'overview', raceFocus: null } }),
+  setBoardMode: (S, p) => ({ patch: { boardMode: p.mode === 'trends' || p.mode === 'planner' ? p.mode : 'overview', raceFocus: null } }),
   setPlannerField: (S, p) => {
     const cur = S.planner || { day: 'Sunday', activity: '', location: '', busy: false, error: '', result: null };
     const next = { ...cur, [p.field]: p.value, error: '' };
@@ -4129,7 +4135,7 @@ function buildPlannerView(ctx, bind) {
   const quotaParts = [];
   if (res && res.cached) quotaParts.push('Cached');
   if (res && res.quota && Number.isFinite(Number(res.quota.remaining)) && Number.isFinite(Number(res.quota.limit))) {
-    quotaParts.push(res.quota.remaining + '/' + res.quota.limit + ' left today');
+    quotaParts.push(res.quota.remaining + '/' + res.quota.limit + ' left');
   }
   const quotaText = quotaParts.join(' · ');
   const fullPct = summary ? Number(summary.fullHousePct) || 0 : 0;
@@ -4175,7 +4181,7 @@ function buildPlannerView(ctx, bind) {
           impact: t.impact || '',
           hasImpact: !!t.impact,
           canApply: changesSetup,
-          applyLabel: 'Try this',
+          applyLabel: 'Try',
           apply: bind('tryPlannerTweak', { day: t.day || null, activity: t.activity != null ? t.activity : null, location: t.location != null ? t.location : null })
         };
       })
@@ -4328,7 +4334,6 @@ function buildGroupTrends(ctx, bind) {
   const sunMon = buildSunMon(ctx);
   const contrib = buildContribMatrix(rows, ctx.S.today, bind);
   const race = buildSeasonRace(ctx, bind);
-  const planner = buildPlannerView(ctx, bind);
 
   return {
     kpis: [
@@ -4337,7 +4342,6 @@ function buildGroupTrends(ctx, bind) {
       { label: 'Full Houses', val: String(fullHouses), sub: rows.length ? fullPct + '% of nights' : '' },
       { label: 'Full Streak', val: String(bestFullStreak), sub: bestFullStreak === 1 ? 'night best' : 'nights best' }
     ],
-    planner,
     contrib,
     race,
     catMatrix,
@@ -4448,7 +4452,7 @@ const SELECTORS = {
   board(ctx, bind) {
     const C = ctx.C;
     const S = ctx.S;
-    const boardMode = S.boardMode === 'trends' ? 'trends' : 'overview';
+    const boardMode = S.boardMode === 'trends' || S.boardMode === 'planner' ? S.boardMode : 'overview';
     const ranked = [...ctx.mem].sort((a, b) => ((b.pct == null ? -1 : b.pct) - (a.pct == null ? -1 : a.pct)) || (a.strikes - b.strikes) || a.name.localeCompare(b.name));
     let rank = 0; let last = -2;
     const seats = ranked.map((m, i) => {
@@ -4489,19 +4493,24 @@ const SELECTORS = {
     }));
     const trends = boardMode === 'trends'
       ? buildGroupTrends(ctx, bind)
-      : { kpis: [], planner: emptyPlannerView(), contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, catMatrix: { hasCatMatrix: false, cols: [], rows: [], colStyle: '' }, gameUnits: [], hasGameUnits: false, discUnits: [], hasDiscUnits: false, locVisits: [], hasLocVisits: false, studioAway: { hasStudioAway: false, studioN: 0, awayN: 0, ticks: [], rows: [] }, coAttend: { hasCo: false, cols: [], rows: [], colStyle: '' }, sizeHist: { hasSizeHist: false, buckets: [] }, sunMon: { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
+      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, catMatrix: { hasCatMatrix: false, cols: [], rows: [], colStyle: '' }, gameUnits: [], hasGameUnits: false, discUnits: [], hasDiscUnits: false, locVisits: [], hasLocVisits: false, studioAway: { hasStudioAway: false, studioN: 0, awayN: 0, ticks: [], rows: [] }, coAttend: { hasCo: false, cols: [], rows: [], colStyle: '' }, sizeHist: { hasSizeHist: false, buckets: [] }, sunMon: { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
+    const planner = boardMode === 'planner' ? buildPlannerView(ctx, bind) : emptyPlannerView();
     return {
       boardModes: [
         { key: 'overview', label: 'Overview', cls: boardMode === 'overview' ? 'on' : '', on: boardMode === 'overview', pick: bind('setBoardMode', { mode: 'overview' }) },
-        { key: 'trends', label: 'Trends', cls: boardMode === 'trends' ? 'on' : '', on: boardMode === 'trends', pick: bind('setBoardMode', { mode: 'trends' }) }
+        { key: 'trends', label: 'Trends', cls: boardMode === 'trends' ? 'on' : '', on: boardMode === 'trends', pick: bind('setBoardMode', { mode: 'trends' }) },
+        { key: 'planner', label: 'Planner', cls: boardMode === 'planner' ? 'on' : '', on: boardMode === 'planner', pick: bind('setBoardMode', { mode: 'planner' }) }
       ],
       showBoardOverview: boardMode === 'overview',
       showBoardTrends: boardMode === 'trends',
+      showBoardPlanner: boardMode === 'planner',
       isAllTime: !!ctx.season.isAllTime,
+      showAlumniToggle: !!ctx.season.isAllTime && boardMode !== 'planner',
       showAlumni: !!S.showAlumni,
       alumniCls: S.showAlumni ? 'on' : '',
       toggleAlumni: bind('toggleAlumni'),
       trends: trends,
+      planner: planner,
       seats: seats, matrix: { cols: cols, rows: rows },
       recent: [...C.rows].reverse().slice(0, 5).map((r) => sessionRow(ctx, bind, r)),
       hasSessions: C.count > 0, noSessions: C.count === 0,

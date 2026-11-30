@@ -779,7 +779,7 @@ test('Full-House Planner clears location for Disc Golf, gates behind PIN, render
   const component = new context.ComponentForTest({});
   component.state = {
     ...context.initialState(true),
-    boardMode: 'trends',
+    boardMode: 'planner',
     pinRequired: true,
     unlocked: false
   };
@@ -790,8 +790,12 @@ test('Full-House Planner clears location for Disc Golf, gates behind PIN, render
   component.dispatch('setPlannerField', { field: 'activity', value: 'Disc Golf' });
   assert.equal(component.state.planner.location, '');
   let view = component.renderVals();
-  assert.equal(view.trends.planner.isDiscGolf, true);
-  assert.equal(view.trends.planner.showLocation, false);
+  assert.deepEqual(Array.from(view.boardModes, (m) => m.key), ['overview', 'trends', 'planner']);
+  assert.equal(view.showBoardPlanner, true);
+  assert.equal(view.showBoardTrends, false);
+  assert.equal(view.showAlumniToggle, false);
+  assert.equal(view.planner.isDiscGolf, true);
+  assert.equal(view.planner.showLocation, false);
 
   // Switch to Monday + Board Games and trigger forecast while locked -> opens PIN modal
   component.dispatch('setPlannerField', { field: 'day', value: 'Monday' });
@@ -808,26 +812,27 @@ test('Full-House Planner clears location for Disc Golf, gates behind PIN, render
   assert.deepEqual(forecastPayloads[0], { day: 'Monday', activity: 'Board Games', location: '' });
 
   view = component.renderVals();
-  assert.equal(view.trends.planner.hasResult, true);
-  assert.equal(view.trends.planner.expectedText, '3.9 / 5');
-  assert.equal(view.trends.planner.fullHouseText, '34%');
-  assert.equal(view.trends.planner.fullHouseCls, 'risk');
-  assert.equal(view.trends.planner.riskLabel, 'High');
-  assert.equal(view.trends.planner.members[0].id, 'a');
-  assert.equal(view.trends.planner.members[0].hasStrikeWarn, true);
-  assert.equal(view.trends.planner.members[0].strikeCls, 'hot');
-  assert.equal(view.trends.planner.tweaks[0].canApply, true);
-  assert.equal(view.trends.planner.tweaks[1].canApply, false);
+  assert.equal(view.planner.hasResult, true);
+  assert.equal(view.planner.expectedText, '3.9 / 5');
+  assert.equal(view.planner.fullHouseText, '34%');
+  assert.equal(view.planner.fullHouseCls, 'risk');
+  assert.equal(view.planner.riskLabel, 'High');
+  assert.equal(view.planner.members[0].id, 'a');
+  assert.equal(view.planner.members[0].hasStrikeWarn, true);
+  assert.equal(view.planner.members[0].strikeCls, 'hot');
+  assert.equal(view.planner.tweaks[0].canApply, true);
+  assert.equal(view.planner.tweaks[0].applyLabel, 'Try');
+  assert.equal(view.planner.tweaks[1].canApply, false);
 
-  // Clicking "Try this" applies tweak fields and immediately re-forecasts
+  // Clicking "Try" applies tweak fields and immediately re-forecasts
   component.dispatch('tryPlannerTweak', { day: 'Sunday', activity: 'Board Games', location: 'Studio' });
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(forecastPayloads.length, 2);
   assert.deepEqual(forecastPayloads[1], { day: 'Sunday', activity: 'Board Games', location: 'Studio' });
   view = component.renderVals();
-  assert.equal(view.trends.planner.expectedText, '4.6 / 5');
-  assert.equal(view.trends.planner.fullHouseCls, 'full');
-  assert.equal(view.trends.planner.riskLabel, 'Low');
+  assert.equal(view.planner.expectedText, '4.6 / 5');
+  assert.equal(view.planner.fullHouseCls, 'full');
+  assert.equal(view.planner.riskLabel, 'Low');
   clearTimeout(component._toastTimer);
 });
 
@@ -872,7 +877,7 @@ test('Discord auth gate clears cached attendance on 401, supports sign-out, and 
   component.setState({
     authRequired: true,
     authenticated: true,
-    boardMode: 'trends',
+    boardMode: 'planner',
     planner: {
       day: 'Sunday',
       activity: 'Board Games',
@@ -893,8 +898,8 @@ test('Discord auth gate clears cached attendance on 401, supports sign-out, and 
   assert.equal(view.showAuthGate, false);
   assert.equal(view.showAppShell, true);
   assert.equal(view.showSignOutOpt, true);
-  assert.equal(view.trends.planner.hasQuota, true);
-  assert.equal(view.trends.planner.quotaText, 'Cached · 17/20 left today');
+  assert.equal(view.planner.hasQuota, true);
+  assert.equal(view.planner.quotaText, 'Cached · 17/20 left');
 
   await component.signOut();
   assert.equal(loggedOut, true);

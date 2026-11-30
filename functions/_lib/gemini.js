@@ -504,7 +504,7 @@ export async function callGeminiAdvisor({ apiKey, dossierText, proposal, decisio
     properties: {
       verdict: {
         type: "string",
-        description: "One sharp, plain-English sentence summarizing the forecast and biggest retention lever."
+        description: "One crisp headline takeaway (8 to 14 words max) naming the main risk or strength."
       },
       memberNotes: {
         type: "array",
@@ -512,7 +512,7 @@ export async function callGeminiAdvisor({ apiKey, dossierText, proposal, decisio
           type: "object",
           properties: {
             id: { type: "string", description: "Exact member id from the dossier." },
-            factor: { type: "string", description: "Concise 6 to 15 word data-backed reason for this member's odds or strike pressure." }
+            factor: { type: "string", description: "Ultra-short 4 to 8 word stat cue (e.g. 'Skips 40% of Mondays · 4/5 strikes')." }
           },
           required: ["id", "factor"],
           additionalProperties: false
@@ -525,9 +525,9 @@ export async function callGeminiAdvisor({ apiKey, dossierText, proposal, decisio
         items: {
           type: "object",
           properties: {
-            title: { type: "string", description: "Short actionable tweak headline (3 to 7 words)." },
-            detail: { type: "string", description: "One concrete sentence citing real numbers from the BroTime stats." },
-            impact: { type: "string", description: "Short badge like '+0.6 expected', 'Protects Adam', or 'Best 5/5 combo'." },
+            title: { type: "string", description: "Short action label (2 to 5 words)." },
+            detail: { type: "string", description: "Brief 6 to 12 word stat reason citing real numbers." },
+            impact: { type: "string", description: "Short badge like '+0.6 expected', 'Protects Adam', or 'Top 5/5 combo'." },
             day: { type: "string", enum: ["", "Sunday", "Monday"], description: "Suggested day if this tweak changes the setup, otherwise empty string." },
             activity: { type: "string", description: "Canonical activity name (e.g. Board Games, Video Games, Disc Golf, Poker, Movie Night, Billiards, Juice/Wine Night) or empty string if unchanged." },
             location: { type: "string", description: "Existing location name (e.g. Studio) or empty string if unchanged or Disc Golf." }
@@ -560,10 +560,10 @@ export async function callGeminiAdvisor({ apiKey, dossierText, proposal, decisio
         model: candidateModel,
         store: false,
         system_instruction: [
-          "You are BroTime's concise attendance & retention analyst.",
-          "Use ONLY facts and numbers from the provided dossier and calibrated Decisions API probabilities.",
-          "Never invent statistics or dates. Write in crisp, direct plain English with zero corporate buzzwords and zero emojis.",
-          "Focus on actionable scheduling tweaks (day, activity, location, or strike-pressure nudges) that increase full-house retention and discourage absences.",
+          "You are BroTime's concise attendance analyst.",
+          "Use ONLY real numbers from the dossier and Decisions API odds. Never invent stats.",
+          "Keep every field tight, scannable, and punchy — short stat cues rather than wordy paragraphs, zero fluff, zero emojis.",
+          "Focus on scheduling tweaks (day, activity, location, or strike-pressure nudges) that boost 5/5 turnout.",
           `When suggesting a location in a tweak, prefer known locations (${allowedLocations.join(", ") || "Studio"}) or leave empty string for Disc Golf or unchanged.`
         ].join(" "),
         input: `${dossierText}\n\n${oddsBlock}\n\nReturn the JSON retention briefing for this proposed ${proposal.day} gathering.`,
@@ -744,6 +744,7 @@ export async function computeStateFingerprint(appState) {
 
 export async function buildForecastCacheKey(stateFingerprint, proposal) {
   const raw = [
+    "v2",
     stateFingerprint,
     proposal.day,
     String(proposal.activity || "").trim().toLowerCase(),

@@ -1135,7 +1135,7 @@ function buildPlannerView(ctx, bind) {
   const quotaParts = [];
   if (res && res.cached) quotaParts.push('Cached');
   if (res && res.quota && Number.isFinite(Number(res.quota.remaining)) && Number.isFinite(Number(res.quota.limit))) {
-    quotaParts.push(res.quota.remaining + '/' + res.quota.limit + ' left today');
+    quotaParts.push(res.quota.remaining + '/' + res.quota.limit + ' left');
   }
   const quotaText = quotaParts.join(' · ');
   const fullPct = summary ? Number(summary.fullHousePct) || 0 : 0;
@@ -1181,7 +1181,7 @@ function buildPlannerView(ctx, bind) {
           impact: t.impact || '',
           hasImpact: !!t.impact,
           canApply: changesSetup,
-          applyLabel: 'Try this',
+          applyLabel: 'Try',
           apply: bind('tryPlannerTweak', { day: t.day || null, activity: t.activity != null ? t.activity : null, location: t.location != null ? t.location : null })
         };
       })
@@ -1334,7 +1334,6 @@ function buildGroupTrends(ctx, bind) {
   const sunMon = buildSunMon(ctx);
   const contrib = buildContribMatrix(rows, ctx.S.today, bind);
   const race = buildSeasonRace(ctx, bind);
-  const planner = buildPlannerView(ctx, bind);
 
   return {
     kpis: [
@@ -1343,7 +1342,6 @@ function buildGroupTrends(ctx, bind) {
       { label: 'Full Houses', val: String(fullHouses), sub: rows.length ? fullPct + '% of nights' : '' },
       { label: 'Full Streak', val: String(bestFullStreak), sub: bestFullStreak === 1 ? 'night best' : 'nights best' }
     ],
-    planner,
     contrib,
     race,
     catMatrix,
@@ -1454,7 +1452,7 @@ const SELECTORS = {
   board(ctx, bind) {
     const C = ctx.C;
     const S = ctx.S;
-    const boardMode = S.boardMode === 'trends' ? 'trends' : 'overview';
+    const boardMode = S.boardMode === 'trends' || S.boardMode === 'planner' ? S.boardMode : 'overview';
     const ranked = [...ctx.mem].sort((a, b) => ((b.pct == null ? -1 : b.pct) - (a.pct == null ? -1 : a.pct)) || (a.strikes - b.strikes) || a.name.localeCompare(b.name));
     let rank = 0; let last = -2;
     const seats = ranked.map((m, i) => {
@@ -1495,19 +1493,24 @@ const SELECTORS = {
     }));
     const trends = boardMode === 'trends'
       ? buildGroupTrends(ctx, bind)
-      : { kpis: [], planner: emptyPlannerView(), contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, catMatrix: { hasCatMatrix: false, cols: [], rows: [], colStyle: '' }, gameUnits: [], hasGameUnits: false, discUnits: [], hasDiscUnits: false, locVisits: [], hasLocVisits: false, studioAway: { hasStudioAway: false, studioN: 0, awayN: 0, ticks: [], rows: [] }, coAttend: { hasCo: false, cols: [], rows: [], colStyle: '' }, sizeHist: { hasSizeHist: false, buckets: [] }, sunMon: { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
+      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, catMatrix: { hasCatMatrix: false, cols: [], rows: [], colStyle: '' }, gameUnits: [], hasGameUnits: false, discUnits: [], hasDiscUnits: false, locVisits: [], hasLocVisits: false, studioAway: { hasStudioAway: false, studioN: 0, awayN: 0, ticks: [], rows: [] }, coAttend: { hasCo: false, cols: [], rows: [], colStyle: '' }, sizeHist: { hasSizeHist: false, buckets: [] }, sunMon: { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
+    const planner = boardMode === 'planner' ? buildPlannerView(ctx, bind) : emptyPlannerView();
     return {
       boardModes: [
         { key: 'overview', label: 'Overview', cls: boardMode === 'overview' ? 'on' : '', on: boardMode === 'overview', pick: bind('setBoardMode', { mode: 'overview' }) },
-        { key: 'trends', label: 'Trends', cls: boardMode === 'trends' ? 'on' : '', on: boardMode === 'trends', pick: bind('setBoardMode', { mode: 'trends' }) }
+        { key: 'trends', label: 'Trends', cls: boardMode === 'trends' ? 'on' : '', on: boardMode === 'trends', pick: bind('setBoardMode', { mode: 'trends' }) },
+        { key: 'planner', label: 'Planner', cls: boardMode === 'planner' ? 'on' : '', on: boardMode === 'planner', pick: bind('setBoardMode', { mode: 'planner' }) }
       ],
       showBoardOverview: boardMode === 'overview',
       showBoardTrends: boardMode === 'trends',
+      showBoardPlanner: boardMode === 'planner',
       isAllTime: !!ctx.season.isAllTime,
+      showAlumniToggle: !!ctx.season.isAllTime && boardMode !== 'planner',
       showAlumni: !!S.showAlumni,
       alumniCls: S.showAlumni ? 'on' : '',
       toggleAlumni: bind('toggleAlumni'),
       trends: trends,
+      planner: planner,
       seats: seats, matrix: { cols: cols, rows: rows },
       recent: [...C.rows].reverse().slice(0, 5).map((r) => sessionRow(ctx, bind, r)),
       hasSessions: C.count > 0, noSessions: C.count === 0,
