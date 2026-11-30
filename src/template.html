@@ -50,9 +50,31 @@
     <symbol id="i-cat-bl" sc-camel-view-box="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="10.2" r="1.7"></circle><circle cx="12" cy="13.8" r="2"></circle></symbol>
     <symbol id="i-cat-ot" sc-camel-view-box="0 0 24 24"><path d="M12 3.5 14.2 9.8 20.5 12l-6.3 2.2L12 20.5l-2.2-6.3L3.5 12l6.3-2.2z"></path></symbol>
     <symbol id="i-forecast" sc-camel-view-box="0 0 24 24"><path d="M4 19V5M4 19h16"></path><path d="M7 15l4-4 3 2.5 5-6.5"></path><path d="M16 7h3v3"></path></symbol>
+    <symbol id="i-logout" sc-camel-view-box="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="M16 17l5-5-5-5M21 12H9"></path></symbol>
   </defs>
 </svg>
 
+<sc-if value="{{showAuthGate}}" hint-placeholder-val="{{ false }}">
+  <main class="auth-gate" data-auth-gate aria-label="BroTime sign in">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M6 3h12l-1.6 16.2a2 2 0 0 1-2 1.8H9.6a2 2 0 0 1-2-1.8L6 3z" fill="currentColor"></path><path class="cut" d="M6.3 7h11.4"></path></svg>
+        <span>BroTime <b>Attendance</b></span>
+      </div>
+      <h1 class="auth-title">Members Only</h1>
+      <p class="auth-copy">Sign in with your BroTime Discord account to view attendance, trends, and the beer ledger.</p>
+      <sc-if value="{{hasAuthNotice}}" hint-placeholder-val="{{ false }}">
+        <div class="auth-notice" role="alert">{{authNotice}}</div>
+      </sc-if>
+      <a class="btn pri big auth-btn" href="/api/auth/discord" data-action="discord-login">
+        <svg class="i" aria-hidden="true"><use href="#i-lock"></use></svg>
+        Sign in with Discord
+      </a>
+    </div>
+  </main>
+</sc-if>
+
+<sc-if value="{{showAppShell}}" hint-placeholder-val="{{ true }}">
 <div class="shell" data-app="brotime-tribunal" data-view="{{viewKey}}" data-role="{{roleKey}}" data-season="{{seasonKey}}" data-can-edit="{{canEdit}}">
   <aside class="side">
     <div class="brand">
@@ -124,6 +146,13 @@
           <button role="menuitem" sc-camel-on-click="{{refreshData}}" data-action="refresh-data">
             <span>Refresh tracker</span>
           </button>
+          <sc-if value="{{showSignOutOpt}}" hint-placeholder-val="{{ false }}">
+            <hr>
+            <button role="menuitem" sc-camel-on-click="{{signOut}}" data-action="sign-out">
+              <span>Sign out</span>
+              <svg class="i s" aria-hidden="true"><use href="#i-logout"></use></svg>
+            </button>
+          </sc-if>
         </div>
       </sc-if>
 
@@ -262,9 +291,14 @@
             <div class="panel span-2 planner-panel" data-planner-root>
               <div class="planner-hd">
                 <h3 class="panel-hd"><svg class="i hd-ico" aria-hidden="true"><use href="#i-forecast"></use></svg>Full-House Planner</h3>
-                <sc-if value="{{trends.planner.hasResult}}" hint-placeholder-val="{{ false }}">
-                  <span class="planner-meta">{{trends.planner.setupSummary}}</span>
-                </sc-if>
+                <div class="planner-hd-meta">
+                  <sc-if value="{{trends.planner.hasResult}}" hint-placeholder-val="{{ false }}">
+                    <span class="planner-meta">{{trends.planner.setupSummary}}</span>
+                  </sc-if>
+                  <sc-if value="{{trends.planner.hasQuota}}" hint-placeholder-val="{{ false }}">
+                    <span class="planner-quota num">{{trends.planner.quotaText}}</span>
+                  </sc-if>
+                </div>
               </div>
 
               <div class="planner-controls">
@@ -1214,6 +1248,7 @@
     </div>
   </sc-if>
 </div>
+</sc-if>
 </x-dc>
 
 <!-- APP_SCRIPT -->

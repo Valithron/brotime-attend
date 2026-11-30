@@ -13,7 +13,7 @@ function makeContext(overrides = {}) {
     setState(patch) { this.state = { ...this.state, ...patch }; }
   }
   const context = {
-    console, Date, Intl, Math, Number, String, Object, Array, Set, JSON,
+    console, Date, Intl, Math, Number, String, Object, Array, Set, JSON, URL, URLSearchParams,
     setTimeout, clearTimeout, DCLogic,
     navigator: { clipboard: { writeText: async () => {} } },
     document: { querySelector: () => null },
@@ -830,5 +830,78 @@ test('Full-House Planner clears location for Disc Golf, gates behind PIN, render
   assert.equal(view.trends.planner.riskLabel, 'Low');
   clearTimeout(component._toastTimer);
 });
+
+test('Discord auth gate clears cached attendance on 401, supports sign-out, and shows planner cache quota', async () => {
+  const storage = new Map([['brotime-live-v1', JSON.stringify({ seasons: [{ id: 1, name: '2026', closed: false, imported: false, sessions: [session(5)], paid: {} }] })]]);
+  let loggedOut = false;
+  const context = makeContext({
+    window: {
+      localStorage: {
+        getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+        setItem: (k, v) => storage.set(k, v),
+        removeItem: (k) => storage.delete(k)
+      },
+      location: { href: 'https://brotime719.com/?auth=denied', search: '?auth=denied' },
+      history: { replaceState: () => {} }
+    },
+    fetch: async (url) => {
+      if (url === '/api/state') {
+        return { ok: false, status: 401, json: async () => ({ error: 'Sign in with Discord.', authRequired: true, authenticated: false }) };
+      }
+      if (url === '/api/auth/logout') {
+        loggedOut = true;
+        return { ok: true, json: async () => ({ ok: true, message: 'Signed out.' }) };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }
+  });
+
+  const component = new context.ComponentForTest({});
+  assert.equal(component.state.authNotice, 'That Discord account is not on the BroTime roster.');
+  const ok = await component.loadServerState();
+  assert.equal(ok, false);
+  assert.equal(storage.has('brotime-live-v1'), false);
+
+  let view = component.renderVals();
+  assert.equal(view.showAuthGate, true);
+  assert.equal(view.showAppShell, false);
+  assert.equal(view.hasAuthNotice, true);
+  assert.equal(view.showSignOutOpt, false);
+
+  // Authenticated state exposes Sign out in Options and planner cache/quota label
+  component.setState({
+    authRequired: true,
+    authenticated: true,
+    boardMode: 'trends',
+    planner: {
+      day: 'Sunday',
+      activity: 'Board Games',
+      location: 'Studio',
+      busy: false,
+      error: '',
+      result: {
+        proposal: { day: 'Sunday', activity: 'Board Games', location: 'Studio' },
+        summary: { expectedHeadcount: 4.5, fullHousePct: 70, riskLevel: 'low', verdict: 'Strong setup.', sampleSize: 73 },
+        members: [],
+        tweaks: [],
+        cached: true,
+        quota: { used: 3, limit: 20, remaining: 17 }
+      }
+    }
+  });
+  view = component.renderVals();
+  assert.equal(view.showAuthGate, false);
+  assert.equal(view.showAppShell, true);
+  assert.equal(view.showSignOutOpt, true);
+  assert.equal(view.trends.planner.hasQuota, true);
+  assert.equal(view.trends.planner.quotaText, 'Cached · 17/20 left today');
+
+  await component.signOut();
+  assert.equal(loggedOut, true);
+  view = component.renderVals();
+  assert.equal(view.showAuthGate, true);
+  assert.equal(view.authNotice, 'Signed out.');
+});
+
 
 

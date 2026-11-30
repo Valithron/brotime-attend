@@ -1107,7 +1107,7 @@ function emptyPlannerView() {
     busy: false, btnLabel: 'Forecast', btnDisabled: false, run: null,
     hasError: false, errorText: '', showSetupNote: false,
     hasResult: false, noResult: true,
-    setupSummary: '', sampleSub: '', expectedText: '', fullHouseText: '', fullHouseCls: '',
+    setupSummary: '', quotaText: '', hasQuota: false, sampleSub: '', expectedText: '', fullHouseText: '', fullHouseCls: '',
     riskLabel: '', riskCls: '', verdict: '', hasVerdict: false,
     members: [], hasTweaks: false, tweaks: []
   };
@@ -1132,6 +1132,12 @@ function buildPlannerView(ctx, bind) {
   const setupSummary = proposal
     ? [proposal.day, proposal.activity || 'Any activity', isDiscGolf(proposal.activity) ? 'Disc Golf course' : (proposal.location || 'Any location')].join(' · ')
     : '';
+  const quotaParts = [];
+  if (res && res.cached) quotaParts.push('Cached');
+  if (res && res.quota && Number.isFinite(Number(res.quota.remaining)) && Number.isFinite(Number(res.quota.limit))) {
+    quotaParts.push(res.quota.remaining + '/' + res.quota.limit + ' left today');
+  }
+  const quotaText = quotaParts.join(' · ');
   const fullPct = summary ? Number(summary.fullHousePct) || 0 : 0;
   const riskLevel = summary ? String(summary.riskLevel || 'moderate') : 'moderate';
   const riskLabel = riskLevel === 'low' ? 'Low' : (riskLevel === 'high' ? 'High' : 'Moderate');
@@ -1202,6 +1208,8 @@ function buildPlannerView(ctx, bind) {
     hasResult: !!res,
     noResult: !res && !p.busy,
     setupSummary,
+    quotaText,
+    hasQuota: !!quotaText,
     sampleSub: summary && summary.sampleSize ? 'Across ' + plural(summary.sampleSize, 'gathering', 'gatherings') : '',
     expectedText: summary ? Number(summary.expectedHeadcount).toFixed(1) + ' / ' + MEMBERS.length : '',
     fullHouseText: summary ? fullPct + '%' : '',
@@ -1403,7 +1411,14 @@ const SELECTORS = {
         pick: bind('pickSeason', { id: 'all' })
       });
     }
+    const showAuthGate = !!S.authRequired && !S.authenticated;
     return {
+      showAuthGate,
+      showAppShell: !showAuthGate,
+      authNotice: S.authNotice || '',
+      hasAuthNotice: !!S.authNotice,
+      showSignOutOpt: !!S.authRequired && !!S.authenticated,
+      signOut: bind('signOut'),
       viewKey: ctx.view, roleKey: 'public', seasonKey: ctx.season.id,
       seasonName: ctx.season.name, viewingClosed: !!ctx.season.closed, seasonCount: ctx.C.count,
       seasonIcon: ctx.season.closed ? 'i-lock' : 'i-cal',

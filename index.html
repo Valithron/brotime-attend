@@ -10,7 +10,7 @@
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" sizes="180x180">
 <title>BroTime Attendance</title>
-<script>window.__brotimeStatePromise=fetch('/api/state?scope=live',{credentials:'same-origin',cache:'no-store'}).then(async r=>{let d=null;try{d=await r.json();}catch(_){}if(!r.ok||!d)throw new Error((d&&d.error)||'Could not load tracker.');return d;});window.__brotimeStatePromise.catch(()=>{});</script>
+<script>window.__brotimeStatePromise=fetch('/api/state?scope=live',{credentials:'same-origin',cache:'no-store'}).then(async r=>{let d=null;try{d=await r.json();}catch(_){}if(!r.ok||!d){const e=new Error((d&&d.error)||'Could not load tracker.');e.status=r.status;e.authRequired=!!(d&&d.authRequired);throw e;}return d;});window.__brotimeStatePromise.catch(()=>{});</script>
 <style>html,body{background:#13100c}x-dc{display:none}/* vietnamese */
 @font-face {
   font-family: 'Barlow';
@@ -888,11 +888,25 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 /* ---------- member: Sun vs Mon compact pill ---------- */
 .msm-head{padding-bottom:0;border-bottom:0}
 
+/* ---------- Discord members-only gate ---------- */
+.auth-gate{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg)}
+.auth-card{width:100%;max-width:420px;background:var(--s1);border:1px solid var(--line);border-radius:var(--r-lg);padding:32px 28px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;box-shadow:var(--shadow)}
+.auth-brand{display:inline-flex;align-items:center;gap:10px;font:700 28px/.95 var(--f-disp);text-transform:uppercase;letter-spacing:.05em}
+.auth-brand b{color:var(--am);font-weight:700}
+.auth-brand svg{width:32px;height:32px;flex:none;color:var(--am)}
+.auth-brand .cut{fill:none;stroke:var(--s1);stroke-width:1.6}
+.auth-title{margin:6px 0 0;font:700 32px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.05em;color:var(--tx)}
+.auth-copy{margin:0;color:var(--mu);font-size:15px;line-height:1.45;max-width:32ch}
+.auth-notice{width:100%;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,138,102,.45);background:rgba(255,138,102,.08);color:var(--co);font-size:14px;line-height:1.4}
+.auth-btn{width:100%;margin-top:6px;text-decoration:none}
+
 /* ---------- trends: Full-House Planner & Turnout Forecaster ---------- */
 .planner-panel{display:flex;flex-direction:column;gap:14px}
 .planner-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .planner-hd .panel-hd{margin:0;display:inline-flex;align-items:center;gap:8px}
+.planner-hd-meta{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
 .planner-meta{color:var(--mu);font-size:13px;font-weight:600;letter-spacing:.02em}
+.planner-quota{color:var(--faint);font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;border:1px solid var(--line);background:var(--s2)}
 .planner-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .planner-days{display:inline-flex;gap:6px;flex:none}
 .planner-days .chip{min-height:42px;padding:0 14px}
@@ -1015,9 +1029,31 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
     <symbol id="i-cat-bl" sc-camel-view-box="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><circle cx="12" cy="10.2" r="1.7"></circle><circle cx="12" cy="13.8" r="2"></circle></symbol>
     <symbol id="i-cat-ot" sc-camel-view-box="0 0 24 24"><path d="M12 3.5 14.2 9.8 20.5 12l-6.3 2.2L12 20.5l-2.2-6.3L3.5 12l6.3-2.2z"></path></symbol>
     <symbol id="i-forecast" sc-camel-view-box="0 0 24 24"><path d="M4 19V5M4 19h16"></path><path d="M7 15l4-4 3 2.5 5-6.5"></path><path d="M16 7h3v3"></path></symbol>
+    <symbol id="i-logout" sc-camel-view-box="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="M16 17l5-5-5-5M21 12H9"></path></symbol>
   </defs>
 </svg>
 
+<sc-if value="{{showAuthGate}}" hint-placeholder-val="{{ false }}">
+  <main class="auth-gate" data-auth-gate aria-label="BroTime sign in">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <svg sc-camel-view-box="0 0 24 24" aria-hidden="true"><path d="M6 3h12l-1.6 16.2a2 2 0 0 1-2 1.8H9.6a2 2 0 0 1-2-1.8L6 3z" fill="currentColor"></path><path class="cut" d="M6.3 7h11.4"></path></svg>
+        <span>BroTime <b>Attendance</b></span>
+      </div>
+      <h1 class="auth-title">Members Only</h1>
+      <p class="auth-copy">Sign in with your BroTime Discord account to view attendance, trends, and the beer ledger.</p>
+      <sc-if value="{{hasAuthNotice}}" hint-placeholder-val="{{ false }}">
+        <div class="auth-notice" role="alert">{{authNotice}}</div>
+      </sc-if>
+      <a class="btn pri big auth-btn" href="/api/auth/discord" data-action="discord-login">
+        <svg class="i" aria-hidden="true"><use href="#i-lock"></use></svg>
+        Sign in with Discord
+      </a>
+    </div>
+  </main>
+</sc-if>
+
+<sc-if value="{{showAppShell}}" hint-placeholder-val="{{ true }}">
 <div class="shell" data-app="brotime-tribunal" data-view="{{viewKey}}" data-role="{{roleKey}}" data-season="{{seasonKey}}" data-can-edit="{{canEdit}}">
   <aside class="side">
     <div class="brand">
@@ -1089,6 +1125,13 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
           <button role="menuitem" sc-camel-on-click="{{refreshData}}" data-action="refresh-data">
             <span>Refresh tracker</span>
           </button>
+          <sc-if value="{{showSignOutOpt}}" hint-placeholder-val="{{ false }}">
+            <hr>
+            <button role="menuitem" sc-camel-on-click="{{signOut}}" data-action="sign-out">
+              <span>Sign out</span>
+              <svg class="i s" aria-hidden="true"><use href="#i-logout"></use></svg>
+            </button>
+          </sc-if>
         </div>
       </sc-if>
 
@@ -1227,9 +1270,14 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
             <div class="panel span-2 planner-panel" data-planner-root>
               <div class="planner-hd">
                 <h3 class="panel-hd"><svg class="i hd-ico" aria-hidden="true"><use href="#i-forecast"></use></svg>Full-House Planner</h3>
-                <sc-if value="{{trends.planner.hasResult}}" hint-placeholder-val="{{ false }}">
-                  <span class="planner-meta">{{trends.planner.setupSummary}}</span>
-                </sc-if>
+                <div class="planner-hd-meta">
+                  <sc-if value="{{trends.planner.hasResult}}" hint-placeholder-val="{{ false }}">
+                    <span class="planner-meta">{{trends.planner.setupSummary}}</span>
+                  </sc-if>
+                  <sc-if value="{{trends.planner.hasQuota}}" hint-placeholder-val="{{ false }}">
+                    <span class="planner-quota num">{{trends.planner.quotaText}}</span>
+                  </sc-if>
+                </div>
               </div>
 
               <div class="planner-controls">
@@ -2179,6 +2227,7 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
     </div>
   </sc-if>
 </div>
+</sc-if>
 </x-dc>
 
 <script type="text/x-dc" data-dc-script>/* =====================================================================
@@ -2757,6 +2806,7 @@ function initialState(demo) {
     histFilter: 'all', ledgerFilter: 'owed', openId: null, menu: null,
     confirmNew: false, confirmDel: false, toast: null,
     share: { status: 'idle', text: '', error: '', id: null },
+    authRequired: false, authenticated: true, authNotice: '',
     pinRequired: false, unlocked: true, aiEnabled: true,
     pinModal: { open: false, value: '', error: '', busy: false, pending: null },
     planner: { day: 'Sunday', activity: '', location: '', busy: false, error: '', result: null },
@@ -4051,7 +4101,7 @@ function emptyPlannerView() {
     busy: false, btnLabel: 'Forecast', btnDisabled: false, run: null,
     hasError: false, errorText: '', showSetupNote: false,
     hasResult: false, noResult: true,
-    setupSummary: '', sampleSub: '', expectedText: '', fullHouseText: '', fullHouseCls: '',
+    setupSummary: '', quotaText: '', hasQuota: false, sampleSub: '', expectedText: '', fullHouseText: '', fullHouseCls: '',
     riskLabel: '', riskCls: '', verdict: '', hasVerdict: false,
     members: [], hasTweaks: false, tweaks: []
   };
@@ -4076,6 +4126,12 @@ function buildPlannerView(ctx, bind) {
   const setupSummary = proposal
     ? [proposal.day, proposal.activity || 'Any activity', isDiscGolf(proposal.activity) ? 'Disc Golf course' : (proposal.location || 'Any location')].join(' · ')
     : '';
+  const quotaParts = [];
+  if (res && res.cached) quotaParts.push('Cached');
+  if (res && res.quota && Number.isFinite(Number(res.quota.remaining)) && Number.isFinite(Number(res.quota.limit))) {
+    quotaParts.push(res.quota.remaining + '/' + res.quota.limit + ' left today');
+  }
+  const quotaText = quotaParts.join(' · ');
   const fullPct = summary ? Number(summary.fullHousePct) || 0 : 0;
   const riskLevel = summary ? String(summary.riskLevel || 'moderate') : 'moderate';
   const riskLabel = riskLevel === 'low' ? 'Low' : (riskLevel === 'high' ? 'High' : 'Moderate');
@@ -4146,6 +4202,8 @@ function buildPlannerView(ctx, bind) {
     hasResult: !!res,
     noResult: !res && !p.busy,
     setupSummary,
+    quotaText,
+    hasQuota: !!quotaText,
     sampleSub: summary && summary.sampleSize ? 'Across ' + plural(summary.sampleSize, 'gathering', 'gatherings') : '',
     expectedText: summary ? Number(summary.expectedHeadcount).toFixed(1) + ' / ' + MEMBERS.length : '',
     fullHouseText: summary ? fullPct + '%' : '',
@@ -4347,7 +4405,14 @@ const SELECTORS = {
         pick: bind('pickSeason', { id: 'all' })
       });
     }
+    const showAuthGate = !!S.authRequired && !S.authenticated;
     return {
+      showAuthGate,
+      showAppShell: !showAuthGate,
+      authNotice: S.authNotice || '',
+      hasAuthNotice: !!S.authNotice,
+      showSignOutOpt: !!S.authRequired && !!S.authenticated,
+      signOut: bind('signOut'),
       viewKey: ctx.view, roleKey: 'public', seasonKey: ctx.season.id,
       seasonName: ctx.season.name, viewingClosed: !!ctx.season.closed, seasonCount: ctx.C.count,
       seasonIcon: ctx.season.closed ? 'i-lock' : 'i-cal',
@@ -4813,6 +4878,24 @@ class Component extends DCLogic {
         this.state.dataRefreshing = true;
       }
     } catch (_) { /* Storage can be unavailable in private browsing. */ }
+    try {
+      const search = typeof window !== 'undefined' && window.location ? window.location.search : '';
+      const authCode = search ? new URLSearchParams(search).get('auth') : '';
+      if (authCode) {
+        const notices = {
+          denied: 'That Discord account is not on the BroTime roster.',
+          cancelled: 'Discord sign-in was cancelled.',
+          expired: 'Sign-in expired. Try signing in with Discord again.',
+          error: 'Could not complete Discord sign-in. Try again.'
+        };
+        this.state.authNotice = notices[authCode] || notices.error;
+        if (window.history && typeof window.history.replaceState === 'function') {
+          const clean = new URL(window.location.href);
+          clean.searchParams.delete('auth');
+          window.history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
+        }
+      }
+    } catch (_) { /* Ignore URL parsing errors in non-browser runtimes. */ }
     this.dispatch = this.dispatch.bind(this);
     this.bind = (name, payload) => () => this.dispatch(name, payload);
     this.bindChange = (name, payload) => (e) => this.dispatch(name, { ...(payload || {}), value: e.target.value });
@@ -4853,6 +4936,10 @@ class Component extends DCLogic {
     }
     if (name === 'lockEditing') {
       this.lockEditing();
+      return;
+    }
+    if (name === 'signOut') {
+      this.signOut();
       return;
     }
     const needsUnlock = this.state.pinRequired && !this.state.unlocked && (
@@ -4954,6 +5041,10 @@ class Component extends DCLogic {
         this.dispatch(pending.name, pending.payload || {});
       }
     } catch (error) {
+      if (error && error.status === 401 && error.authRequired) {
+        this.handleAuthRequired('Your Discord session expired. Sign in again.');
+        return;
+      }
       this.setState({
         pinModal: { ...modal, busy: false, error: error.message || 'Incorrect PIN.' }
       });
@@ -4969,8 +5060,40 @@ class Component extends DCLogic {
       this.setState({ unlocked: !!result.unlocked, view: nextView, confirmDel: false });
       this.showToast(result.message || 'Editing locked.', false);
     } catch (error) {
+      if (error && error.status === 401 && error.authRequired) {
+        this.handleAuthRequired();
+        return;
+      }
       this.showToast(error.message || 'Could not lock editing.', false);
     }
+  }
+
+  handleAuthRequired(notice) {
+    try { window.localStorage.removeItem('brotime-live-v1'); } catch (_) {}
+    const curPlanner = this.state.planner || { day: 'Sunday', activity: '', location: '', busy: false, error: '', result: null };
+    this.setState({
+      authRequired: true,
+      authenticated: false,
+      authNotice: notice || this.state.authNotice || '',
+      unlocked: false,
+      dataRefreshing: false,
+      syncError: false,
+      menu: null,
+      confirmNew: false,
+      confirmDel: false,
+      view: 'board',
+      pinModal: { open: false, value: '', error: '', busy: false, pending: null },
+      planner: { ...curPlanner, busy: false, error: '', result: null },
+      seasons: [emptySeason('cur', String(new Date().getFullYear()))]
+    });
+  }
+
+  async signOut() {
+    this.setState({ menu: null, confirmNew: false });
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch (_) { /* Clear local state regardless of network hiccup. */ }
+    this.handleAuthRequired('Signed out.');
   }
 
   async copyWeeklyRecap(payload) {
@@ -5244,6 +5367,7 @@ class Component extends DCLogic {
     if (!response.ok || !body || typeof body !== 'object') {
       const error = new Error((body && body.error) || fallbackMessage);
       error.status = response.status;
+      error.authRequired = !!(body && body.authRequired);
       throw error;
     }
     return body;
@@ -5267,6 +5391,9 @@ class Component extends DCLogic {
         dataRefreshing: false,
         syncError: false,
         today: isoToday(),
+        authRequired: !!data.authRequired,
+        authenticated: data.authenticated !== false,
+        authNotice: '',
         pinRequired: !!data.pinRequired,
         unlocked: data.unlocked !== false,
         aiEnabled: Object.hasOwn(data, 'aiEnabled') ? !!data.aiEnabled : existing.aiEnabled !== false,
@@ -5275,6 +5402,10 @@ class Component extends DCLogic {
       });
       return true;
     } catch (error) {
+      if (version === this._loadVersion && error && error.status === 401 && error.authRequired) {
+        this.handleAuthRequired();
+        return false;
+      }
       if (version === this._loadVersion && this.state.dataRefreshing) {
         this.setState({ syncError: true });
       }
@@ -5309,6 +5440,10 @@ class Component extends DCLogic {
     } catch (error) {
       if (version !== this._forecastVersion) return;
       const latest = this.state.planner || cur;
+      if (error && error.status === 401 && error.authRequired) {
+        this.handleAuthRequired('Your Discord session expired. Sign in again.');
+        return;
+      }
       if (error && error.status === 401) {
         this.setState({
           pinRequired: true,
@@ -5423,7 +5558,9 @@ class Component extends DCLogic {
       if (name === 'startSeason') this.setState({ view: 'board', viewId: null, menu: null, confirmNew: false, form: blankForm(this.state.today) });
       this.showToast(toastText, toastPint);
     } catch (error) {
-      if (error && error.status === 401) {
+      if (error && error.status === 401 && error.authRequired) {
+        this.handleAuthRequired('Your Discord session expired. Sign in again.');
+      } else if (error && error.status === 401) {
         this.setState({ pinRequired: true, unlocked: false });
         this.openPinModal({ name, payload: payload || {} }, error.message || 'Enter the BroTime PIN to continue.');
       } else {

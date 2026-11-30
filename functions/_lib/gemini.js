@@ -682,3 +682,186 @@ export async function forecastGathering({ appState, proposal, apiKey, fetchImpl 
     }
   };
 }
+
+export const DEFAULT_DAILY_FORECAST_LIMIT = 20;
+
+const hashEncoder = new TextEncoder();
+
+export function configuredDailyForecastLimit(env) {
+  const raw = env?.GEMINI_DAILY_LIMIT;
+  if (raw == null || String(raw).trim() === "") return DEFAULT_DAILY_FORECAST_LIMIT;
+  const parsed = Number.parseInt(String(raw).trim(), 10);
+  if (!Number.isFinite(parsed) || parsed < 1) return DEFAULT_DAILY_FORECAST_LIMIT;
+  return Math.min(500, parsed);
+}
+
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", hashEncoder.encode(String(text || "")));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function computeStateFingerprint(appState) {
+  const members = [...(appState?.members || [])]
+    .map((m) => m.id)
+    .sort();
+  const seasons = [...(appState?.seasons || [])]
+    .sort((a, b) => Number(a.id) - Number(b.id))
+    .map((s) => ({
+      id: s.id,
+      closed: !!s.closed,
+      paid: Object.keys(s.paid || {}).sort().map((k) => [k, (s.paid[k] || []).length]),
+      sessions: [...(s.sessions || [])]
+        .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.id || 0) - (b.id || 0)))
+        .map((g) => ({
+          id: g.id,
+          date: g.date,
+          activity: g.activity || "",
+          game: g.game || "",
+          location: g.location || "",
+          activities: Array.isArray(g.activities)
+            ? g.activities.map((a) => [a.activity || "", a.game || "", a.location || ""])
+            : [],
+          att: members.map((id) => (g.att && Object.hasOwn(g.att, id) ? g.att[id] : null))
+        }))
+    }));
+  return sha256Hex(JSON.stringify({ members, seasons }));
+}
+
+export async function buildForecastCacheKey(stateFingerprint, proposal) {
+  const raw = [
+    stateFingerprint,
+    proposal.day,
+    String(proposal.activity || "").trim().toLowerCase(),
+    String(proposal.location || "").trim().toLowerCase()
+  ].join("|");
+  return sha256Hex(raw);
+}
+
+async function ensureForecastTables(db) {
+  if (!db || typeof db.prepare !== "function") return false;
+  const stmts = [
+    "CREATE TABLE IF NOT EXISTS forecast_cache (cache_key TEXT PRIMARY KEY, proposal_day TEXT NOT NULL, proposal_activity TEXT NOT NULL, proposal_location TEXT NOT NULL, state_fingerprint TEXT NOT NULL, response_json TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))",
+    "CREATE TABLE IF NOT EXISTS ai_daily_usage (usage_date TEXT PRIMARY KEY, call_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))"
+  ];
+  try {
+    for (const sql of stmts) {
+      const prepared = db.prepare(sql);
+      if (prepared && typeof prepared.run === "function") await prepared.run();
+      else return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function readDailyQuota(db, todayIso, limit) {
+  let used = 0;
+  try {
+    const stmt = db.prepare("SELECT call_count FROM ai_daily_usage WHERE usage_date = ? LIMIT 1");
+    if (stmt && typeof stmt.bind === "function") {
+      const row = await stmt.bind(todayIso).first();
+      if (row && Number.isFinite(Number(row.call_count))) used = Math.max(0, Number(row.call_count));
+    }
+  } catch { /* fallback to 0 on minimal test mocks */ }
+  return { used, limit, remaining: Math.max(0, limit - used) };
+}
+
+async function readCachedForecast(db, cacheKey) {
+  try {
+    const stmt = db.prepare("SELECT response_json FROM forecast_cache WHERE cache_key = ? LIMIT 1");
+    if (!stmt || typeof stmt.bind !== "function") return null;
+    const row = await stmt.bind(cacheKey).first();
+    if (!row || typeof row.response_json !== "string") return null;
+    const parsed = JSON.parse(row.response_json);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeCachedForecast(db, { cacheKey, proposal, stateFingerprint, result }) {
+  try {
+    const upsert = db.prepare(
+      "INSERT INTO forecast_cache (cache_key, proposal_day, proposal_activity, proposal_location, state_fingerprint, response_json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (cache_key) DO UPDATE SET response_json = excluded.response_json, state_fingerprint = excluded.state_fingerprint, created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')"
+    );
+    if (upsert && typeof upsert.bind === "function") {
+      await upsert.bind(cacheKey, proposal.day, proposal.activity || "", proposal.location || "", stateFingerprint, JSON.stringify(result)).run();
+    }
+    const prune = db.prepare("DELETE FROM forecast_cache WHERE state_fingerprint != ?");
+    if (prune && typeof prune.bind === "function") {
+      await prune.bind(stateFingerprint).run();
+    }
+  } catch { /* cache write is best-effort */ }
+}
+
+async function reserveDailyQuota(db, todayIso, limit) {
+  try {
+    const seed = db.prepare("INSERT INTO ai_daily_usage (usage_date, call_count) VALUES (?, 0) ON CONFLICT (usage_date) DO NOTHING");
+    if (!seed || typeof seed.bind !== "function") return { reserved: false, quota: { used: 0, limit, remaining: limit } };
+    await seed.bind(todayIso).run();
+
+    const bump = db.prepare(
+      "UPDATE ai_daily_usage SET call_count = call_count + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE usage_date = ? AND call_count < ?"
+    );
+    const res = await bump.bind(todayIso, limit).run();
+    if (res && res.meta && Number(res.meta.changes) === 0) {
+      throw new ApiError(429, `Daily forecast limit reached (${limit}/day). Cached setups still work, or try again tomorrow.`);
+    }
+    const quota = await readDailyQuota(db, todayIso, limit);
+    return { reserved: true, quota };
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    return { reserved: false, quota: { used: 0, limit, remaining: limit } };
+  }
+}
+
+async function releaseDailyQuota(db, todayIso) {
+  try {
+    const dec = db.prepare(
+      "UPDATE ai_daily_usage SET call_count = MAX(0, call_count - 1), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE usage_date = ?"
+    );
+    if (dec && typeof dec.bind === "function") await dec.bind(todayIso).run();
+  } catch { /* best-effort rollback */ }
+}
+
+export async function forecastGatheringWithGuard({
+  db,
+  appState,
+  proposal,
+  apiKey,
+  todayIso,
+  dailyLimit = DEFAULT_DAILY_FORECAST_LIMIT,
+  fetchImpl = fetch
+}) {
+  const tablesReady = await ensureForecastTables(db);
+  const stateFingerprint = await computeStateFingerprint(appState);
+  const cacheKey = await buildForecastCacheKey(stateFingerprint, proposal);
+
+  if (tablesReady) {
+    const cached = await readCachedForecast(db, cacheKey);
+    if (cached) {
+      const quota = await readDailyQuota(db, todayIso, dailyLimit);
+      return { ...cached, cached: true, quota };
+    }
+  }
+
+  const reservation = tablesReady
+    ? await reserveDailyQuota(db, todayIso, dailyLimit)
+    : { reserved: false, quota: { used: 0, limit: dailyLimit, remaining: dailyLimit } };
+
+  let fresh;
+  try {
+    fresh = await forecastGathering({ appState, proposal, apiKey, fetchImpl });
+  } catch (error) {
+    if (reservation.reserved) await releaseDailyQuota(db, todayIso);
+    throw error;
+  }
+
+  if (tablesReady) {
+    await writeCachedForecast(db, { cacheKey, proposal, stateFingerprint, result: fresh });
+  }
+
+  return { ...fresh, cached: false, quota: reservation.quota };
+}
+

@@ -10,6 +10,24 @@ class Component extends DCLogic {
         this.state.dataRefreshing = true;
       }
     } catch (_) { /* Storage can be unavailable in private browsing. */ }
+    try {
+      const search = typeof window !== 'undefined' && window.location ? window.location.search : '';
+      const authCode = search ? new URLSearchParams(search).get('auth') : '';
+      if (authCode) {
+        const notices = {
+          denied: 'That Discord account is not on the BroTime roster.',
+          cancelled: 'Discord sign-in was cancelled.',
+          expired: 'Sign-in expired. Try signing in with Discord again.',
+          error: 'Could not complete Discord sign-in. Try again.'
+        };
+        this.state.authNotice = notices[authCode] || notices.error;
+        if (window.history && typeof window.history.replaceState === 'function') {
+          const clean = new URL(window.location.href);
+          clean.searchParams.delete('auth');
+          window.history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
+        }
+      }
+    } catch (_) { /* Ignore URL parsing errors in non-browser runtimes. */ }
     this.dispatch = this.dispatch.bind(this);
     this.bind = (name, payload) => () => this.dispatch(name, payload);
     this.bindChange = (name, payload) => (e) => this.dispatch(name, { ...(payload || {}), value: e.target.value });
@@ -50,6 +68,10 @@ class Component extends DCLogic {
     }
     if (name === 'lockEditing') {
       this.lockEditing();
+      return;
+    }
+    if (name === 'signOut') {
+      this.signOut();
       return;
     }
     const needsUnlock = this.state.pinRequired && !this.state.unlocked && (
@@ -151,6 +173,10 @@ class Component extends DCLogic {
         this.dispatch(pending.name, pending.payload || {});
       }
     } catch (error) {
+      if (error && error.status === 401 && error.authRequired) {
+        this.handleAuthRequired('Your Discord session expired. Sign in again.');
+        return;
+      }
       this.setState({
         pinModal: { ...modal, busy: false, error: error.message || 'Incorrect PIN.' }
       });
@@ -166,8 +192,40 @@ class Component extends DCLogic {
       this.setState({ unlocked: !!result.unlocked, view: nextView, confirmDel: false });
       this.showToast(result.message || 'Editing locked.', false);
     } catch (error) {
+      if (error && error.status === 401 && error.authRequired) {
+        this.handleAuthRequired();
+        return;
+      }
       this.showToast(error.message || 'Could not lock editing.', false);
     }
+  }
+
+  handleAuthRequired(notice) {
+    try { window.localStorage.removeItem('brotime-live-v1'); } catch (_) {}
+    const curPlanner = this.state.planner || { day: 'Sunday', activity: '', location: '', busy: false, error: '', result: null };
+    this.setState({
+      authRequired: true,
+      authenticated: false,
+      authNotice: notice || this.state.authNotice || '',
+      unlocked: false,
+      dataRefreshing: false,
+      syncError: false,
+      menu: null,
+      confirmNew: false,
+      confirmDel: false,
+      view: 'board',
+      pinModal: { open: false, value: '', error: '', busy: false, pending: null },
+      planner: { ...curPlanner, busy: false, error: '', result: null },
+      seasons: [emptySeason('cur', String(new Date().getFullYear()))]
+    });
+  }
+
+  async signOut() {
+    this.setState({ menu: null, confirmNew: false });
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch (_) { /* Clear local state regardless of network hiccup. */ }
+    this.handleAuthRequired('Signed out.');
   }
 
   async copyWeeklyRecap(payload) {
@@ -441,6 +499,7 @@ class Component extends DCLogic {
     if (!response.ok || !body || typeof body !== 'object') {
       const error = new Error((body && body.error) || fallbackMessage);
       error.status = response.status;
+      error.authRequired = !!(body && body.authRequired);
       throw error;
     }
     return body;
@@ -464,6 +523,9 @@ class Component extends DCLogic {
         dataRefreshing: false,
         syncError: false,
         today: isoToday(),
+        authRequired: !!data.authRequired,
+        authenticated: data.authenticated !== false,
+        authNotice: '',
         pinRequired: !!data.pinRequired,
         unlocked: data.unlocked !== false,
         aiEnabled: Object.hasOwn(data, 'aiEnabled') ? !!data.aiEnabled : existing.aiEnabled !== false,
@@ -472,6 +534,10 @@ class Component extends DCLogic {
       });
       return true;
     } catch (error) {
+      if (version === this._loadVersion && error && error.status === 401 && error.authRequired) {
+        this.handleAuthRequired();
+        return false;
+      }
       if (version === this._loadVersion && this.state.dataRefreshing) {
         this.setState({ syncError: true });
       }
@@ -506,6 +572,10 @@ class Component extends DCLogic {
     } catch (error) {
       if (version !== this._forecastVersion) return;
       const latest = this.state.planner || cur;
+      if (error && error.status === 401 && error.authRequired) {
+        this.handleAuthRequired('Your Discord session expired. Sign in again.');
+        return;
+      }
       if (error && error.status === 401) {
         this.setState({
           pinRequired: true,
@@ -620,7 +690,9 @@ class Component extends DCLogic {
       if (name === 'startSeason') this.setState({ view: 'board', viewId: null, menu: null, confirmNew: false, form: blankForm(this.state.today) });
       this.showToast(toastText, toastPint);
     } catch (error) {
-      if (error && error.status === 401) {
+      if (error && error.status === 401 && error.authRequired) {
+        this.handleAuthRequired('Your Discord session expired. Sign in again.');
+      } else if (error && error.status === 401) {
         this.setState({ pinRequired: true, unlocked: false });
         this.openPinModal({ name, payload: payload || {} }, error.message || 'Enter the BroTime PIN to continue.');
       } else {

@@ -25,20 +25,24 @@ Open `http://localhost:8000`. Do not open `index.html` directly via `file://`.
 - `index.html` is the compiled, directly served entry page generated from `src/`.
 - `src/app/` contains the six application modules (`config.js`, `rules.js`, `data.js`, `actions.js`, `selectors.js`, `component.js`).
 - `src/app.css` and `src/template.html` hold the presentation, monochrome SVG sprite, and view structure.
-- `functions/` holds the Cloudflare Pages Functions API (`/api/state`, `/api/gatherings`, `/api/payments`, `/api/seasons`, `/api/forecast`, `/api/unlock`, `/api/lock`) and helpers (`_lib/db.js`, `_lib/auth.js`, `_lib/gemini.js`).
-- `migrations/` contains D1 SQL migrations `0001` through `0008` (initial schema, event details, Discord historical import, multi-activity gatherings, category/backfill cleanup).
+- `functions/` holds the Cloudflare Pages Functions API (`/api/state`, `/api/gatherings`, `/api/payments`, `/api/seasons`, `/api/forecast`, `/api/unlock`, `/api/lock`, `/api/auth/discord`, `/api/auth/discord/callback`, `/api/auth/logout`) and helpers (`_lib/db.js`, `_lib/auth.js`, `_lib/gemini.js`).
+- `migrations/` contains D1 SQL migrations `0001` through `0010` (initial schema, event details, Discord historical import, multi-activity gatherings, category/backfill cleanup, forecast cache and daily Gemini quota).
 - `AGENTS.md` contains detailed design guidelines, domain rules, technical gotchas, and visual inventory for collaborating agents.
 
 ## Features
 
-- **Public reads, PIN-protected writes:** Anyone with the URL can browse all views. Recording, editing, deleting, settling beers, starting a new year, or running a Gemini turnout forecast requires unlocking with the shared `EDIT_PIN` secret (stored as a Cloudflare Pages secret and validated via signed HTTP-only cookies).
-- **Board (Overview & Trends):** Live strike-glass shelf, full-history attendance tile matrix, and a Trends suite featuring the Gemini-powered **Full-House Planner & Turnout Forecaster** (calibrated per-member show-up odds via `gemini-decision-1` + retention tweaks via `gemini-4-hydrogen`), Weekly Rhythm, multi-line attendance trends with hover/touch date scrubbing, 12-month vertical turnout, Category × Member grid, Sun vs. Mon head-to-head, Studio vs. Away dumbbell, Locations, Games, Disc Golf, Co-Attendance, and Typical Headcount.
+- **Two-layer access control (Discord OAuth + Edit PIN):** When Discord OAuth secrets are configured, the entire site and API are restricted to allowlisted BroTime Discord user IDs via signed HTTP-only cookies. Recording, editing, deleting, settling beers, starting a new year, or running a Gemini turnout forecast also requires unlocking with the shared `EDIT_PIN` secret.
+- **Board (Overview & Trends):** Live strike-glass shelf, full-history attendance tile matrix, and a Trends suite featuring the Gemini-powered **Full-House Planner & Turnout Forecaster** (calibrated per-member show-up odds via `gemini-decision-1` + retention tweaks via `gemini-4-hydrogen`, backed by D1 state-fingerprinted caching and a daily Gemini call cap), Weekly Rhythm, multi-line attendance trends with hover/touch date scrubbing, 12-month vertical turnout, Category × Member grid, Sun vs. Mon head-to-head, Studio vs. Away dumbbell, Locations, Games, Disc Golf, Co-Attendance, and Typical Headcount.
 - **Members:** Curved pie-slice attendance hero ring, streak strip, running attendance sparkline, Most Often With wingmen, interactive monochrome Category donut, Games, Disc Golf, Locations, Sun vs. Mon summary, and personal gathering log.
 - **History & Multi-Activity Logging:** Unified year-scoped (or All Time) timeline with member filters, up to 4 activities per night, Course-only Disc Golf logging, recency-sorted dropdowns, and Discord recap sharing.
 
 ## Cloudflare Pages setup
 
-The project has no framework build step or npm dependencies: Pages serves the repository root directly (`build_command` blank / `exit 0`). Bind the D1 database as `DB`, configure `EDIT_PIN` and `GEMINI_API_KEY` (from Google AI Studio, for the Full-House Planner) as secrets in Pages settings, and apply migrations `0001`–`0008` in order.
+The project has no framework build step or npm dependencies: Pages serves the repository root directly (`build_command` blank / `exit 0`). Bind the D1 database as `DB`, apply migrations `0001`–`0010` in order, and configure these secrets in Pages settings:
+
+- `EDIT_PIN` — shared group PIN for writes and Gemini forecasts
+- `GEMINI_API_KEY` — Google AI Studio key for the Full-House Planner (optional `GEMINI_DAILY_LIMIT`, defaults to `20`)
+- `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `ALLOWED_DISCORD_IDS`, `SESSION_SECRET` — enables members-only Discord OAuth login (redirect URI: `https://brotime719.com/api/auth/discord/callback`)
 
 ## Checks & Build
 

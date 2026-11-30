@@ -1,10 +1,127 @@
 import { ApiError, json, readJson, requireSameOrigin } from "../_lib/http.js";
 import { currentSeason, loadAppState, validDate, validateGathering } from "../_lib/db.js";
-import { clearEditCookie, configuredPin, createEditCookie, hasValidEditSession, isPinEnabled, requireEditAccess, verifySecret } from "../_lib/auth.js";
-import { configuredGeminiKey, forecastGathering, isGeminiEnabled, validateForecastInput } from "../_lib/gemini.js";
+import {
+  allowedDiscordIds,
+  clearDiscordSessionCookie,
+  clearEditCookie,
+  clearOAuthStateCookie,
+  configuredDiscordClientId,
+  configuredDiscordClientSecret,
+  configuredPin,
+  createDiscordSessionCookie,
+  createEditCookie,
+  createOAuthStateCookie,
+  discordAuthConfigState,
+  discordRedirectUri,
+  hasValidEditSession,
+  isDiscordAuthEnabled,
+  isPinEnabled,
+  requireDiscordAccess,
+  requireEditAccess,
+  verifyOAuthStateCookie,
+  verifySecret
+} from "../_lib/auth.js";
+import {
+  configuredDailyForecastLimit,
+  configuredGeminiKey,
+  forecastGatheringWithGuard,
+  isGeminiEnabled,
+  validateForecastInput
+} from "../_lib/gemini.js";
+
+function redirectWithCookies(location, cookies = []) {
+  const headers = new Headers({ location, "cache-control": "no-store" });
+  for (const cookie of cookies) {
+    if (cookie) headers.append("set-cookie", cookie);
+  }
+  return new Response(null, { status: 302, headers });
+}
+
+async function startDiscordLogin(request, env) {
+  const state = discordAuthConfigState(env);
+  if (state === "disabled") return redirectWithCookies("/");
+  if (state === "misconfigured") {
+    throw new ApiError(503, "Discord login is partially configured. Set DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, and ALLOWED_DISCORD_IDS in Cloudflare Pages.");
+  }
+  const { state: nonce, cookie } = await createOAuthStateCookie(request, env);
+  const authUrl = new URL("https://discord.com/oauth2/authorize");
+  authUrl.searchParams.set("client_id", configuredDiscordClientId(env));
+  authUrl.searchParams.set("response_type", "code");
+  authUrl.searchParams.set("redirect_uri", discordRedirectUri(request));
+  authUrl.searchParams.set("scope", "identify");
+  authUrl.searchParams.set("state", nonce);
+  return redirectWithCookies(authUrl.toString(), [cookie]);
+}
+
+async function finishDiscordLogin(request, env) {
+  const clearState = clearOAuthStateCookie(request);
+  if (discordAuthConfigState(env) !== "enabled") {
+    return redirectWithCookies("/?auth=error", [clearState]);
+  }
+  const url = new URL(request.url);
+  if (url.searchParams.get("error")) {
+    return redirectWithCookies("/?auth=cancelled", [clearState]);
+  }
+  const code = (url.searchParams.get("code") || "").trim();
+  const state = (url.searchParams.get("state") || "").trim();
+  if (!code || !(await verifyOAuthStateCookie(request, env, state))) {
+    return redirectWithCookies("/?auth=expired", [clearState]);
+  }
+
+  const fetchImpl = typeof env?._discordFetch === "function" ? env._discordFetch : fetch;
+  try {
+    const tokenBody = new URLSearchParams({
+      client_id: configuredDiscordClientId(env),
+      client_secret: configuredDiscordClientSecret(env),
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: discordRedirectUri(request)
+    });
+    const tokenRes = await fetchImpl("https://discord.com/api/v10/oauth2/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: tokenBody.toString()
+    });
+    const tokenData = await tokenRes.json().catch(() => null);
+    if (!tokenRes.ok || !tokenData?.access_token) {
+      return redirectWithCookies("/?auth=error", [clearState]);
+    }
+
+    const userRes = await fetchImpl("https://discord.com/api/v10/users/@me", {
+      headers: { authorization: `Bearer ${tokenData.access_token}` }
+    });
+    const userData = await userRes.json().catch(() => null);
+    const discordId = userData?.id ? String(userData.id).trim() : "";
+    if (!userRes.ok || !/^\d{15,22}$/.test(discordId)) {
+      return redirectWithCookies("/?auth=error", [clearState]);
+    }
+
+    if (!allowedDiscordIds(env).has(discordId)) {
+      return redirectWithCookies("/?auth=denied", [clearState, clearDiscordSessionCookie(request), clearEditCookie(request)]);
+    }
+
+    const sessionCookie = await createDiscordSessionCookie(request, env, discordId);
+    return redirectWithCookies("/", [clearState, sessionCookie]);
+  } catch (err) {
+    console.error("Discord OAuth callback error", err);
+    return redirectWithCookies("/?auth=error", [clearState]);
+  }
+}
+
+async function logoutDiscord(request) {
+  requireSameOrigin(request);
+  const headers = new Headers({
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store"
+  });
+  headers.append("set-cookie", clearDiscordSessionCookie(request));
+  headers.append("set-cookie", clearEditCookie(request));
+  return new Response(JSON.stringify({ ok: true, message: "Signed out." }), { status: 200, headers });
+}
 
 async function unlockEditing(request, env) {
   requireSameOrigin(request);
+  await requireDiscordAccess(request, env);
   if (!isPinEnabled(env)) {
     return json({ ok: true, pinRequired: false, unlocked: true, message: "Editing is already open." });
   }
@@ -19,6 +136,7 @@ async function unlockEditing(request, env) {
 
 async function lockEditing(request, env) {
   requireSameOrigin(request);
+  await requireDiscordAccess(request, env);
   return json(
     { ok: true, pinRequired: isPinEnabled(env), unlocked: !isPinEnabled(env), message: "Editing locked." },
     200,
@@ -52,7 +170,9 @@ function normalizeSnapshot(raw, memberIds) {
 
 async function writeGathering(request, env, existingId = null) {
   requireSameOrigin(request);
+  const discordSession = await requireDiscordAccess(request, env);
   await requireEditAccess(request, env);
+  const actorDiscordId = discordSession?.discordId || null;
   const body = await readJson(request);
   const memberRows = await env.DB.prepare("SELECT id FROM members WHERE is_active = 1 ORDER BY sort_order").all();
   const memberIds = (memberRows.results || []).map((row) => row.id);
@@ -68,11 +188,11 @@ async function writeGathering(request, env, existingId = null) {
   if (existingId == null) {
     statements = [env.DB.prepare(
       "INSERT INTO gatherings (season_id, date, activity, notes, game, location, created_by_discord_id) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id"
-    ).bind(season.id, gathering.date, gathering.activity, gathering.notes, gathering.game, gathering.location, null)];
+    ).bind(season.id, gathering.date, gathering.activity, gathering.notes, gathering.game, gathering.location, actorDiscordId)];
     for (const memberId of memberIds) {
       statements.push(env.DB.prepare(
         "INSERT INTO attendance (gathering_id, member_id, present, recorded_by_discord_id) SELECT id, ?, ?, ? FROM gatherings WHERE season_id = ? AND date = ? AND activity = ? COLLATE NOCASE ON CONFLICT (gathering_id, member_id) DO UPDATE SET present = excluded.present, recorded_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), recorded_by_discord_id = excluded.recorded_by_discord_id"
-      ).bind(memberId, gathering.attendance[memberId] ? 1 : 0, null, season.id, gathering.date, gathering.activity));
+      ).bind(memberId, gathering.attendance[memberId] ? 1 : 0, actorDiscordId, season.id, gathering.date, gathering.activity));
     }
     if (gathering.activities.length > 1) {
       gathering.activities.forEach((entry, idx) => {
@@ -107,7 +227,7 @@ async function writeGathering(request, env, existingId = null) {
     for (const memberId of memberIds) {
       statements.push(env.DB.prepare(
         "INSERT INTO attendance (gathering_id, member_id, present, recorded_by_discord_id) VALUES (?, ?, ?, ?) ON CONFLICT (gathering_id, member_id) DO UPDATE SET present = excluded.present, recorded_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), recorded_by_discord_id = excluded.recorded_by_discord_id"
-      ).bind(existingId, memberId, gathering.attendance[memberId] ? 1 : 0, null));
+      ).bind(existingId, memberId, gathering.attendance[memberId] ? 1 : 0, actorDiscordId));
     }
     statements.push(env.DB.prepare("DELETE FROM gathering_activities WHERE gathering_id = ?").bind(existingId));
     if (gathering.activities.length > 1) {
@@ -139,6 +259,7 @@ function mountainYear() {
 
 async function createSeason(request, env) {
   requireSameOrigin(request);
+  await requireDiscordAccess(request, env);
   await requireEditAccess(request, env);
   let body = null;
   if ((request.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
@@ -158,6 +279,7 @@ async function createSeason(request, env) {
 
 async function createPayment(request, env) {
   requireSameOrigin(request);
+  const discordSession = await requireDiscordAccess(request, env);
   await requireEditAccess(request, env);
   const body = await readJson(request);
   const memberId = typeof body?.memberId === "string" ? body.memberId : "";
@@ -168,12 +290,13 @@ async function createPayment(request, env) {
   if (!member) throw new ApiError(404, "Active member not found.");
   const season = await currentSeason(env.DB);
   assertExpectedSeason(season, body?.expectedSeasonId);
-  await env.DB.prepare("INSERT INTO beer_payments (season_id, member_id, paid_on, recorded_by_discord_id) VALUES (?, ?, ?, ?)").bind(season.id, memberId, paidOn, null).run();
+  await env.DB.prepare("INSERT INTO beer_payments (season_id, member_id, paid_on, recorded_by_discord_id) VALUES (?, ?, ?, ?)").bind(season.id, memberId, paidOn, discordSession?.discordId || null).run();
   return json({ ok: true, message: member.name + " settled a beer." });
 }
 
 async function reversePayment(request, env) {
   requireSameOrigin(request);
+  const discordSession = await requireDiscordAccess(request, env);
   await requireEditAccess(request, env);
   const body = await readJson(request);
   const memberId = typeof body?.memberId === "string" ? body.memberId : "";
@@ -182,13 +305,14 @@ async function reversePayment(request, env) {
   assertExpectedSeason(season, body?.expectedSeasonId);
   const payment = await env.DB.prepare("SELECT id FROM beer_payments WHERE season_id = ? AND member_id = ? AND reversed_at IS NULL ORDER BY paid_on DESC, id DESC LIMIT 1").bind(season.id, memberId).first();
   if (!payment) throw new ApiError(404, "There is no payment to undo.");
-  await env.DB.prepare("UPDATE beer_payments SET reversed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), reversed_by_discord_id = ? WHERE id = ? AND reversed_at IS NULL").bind(null, payment.id).run();
+  await env.DB.prepare("UPDATE beer_payments SET reversed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), reversed_by_discord_id = ? WHERE id = ? AND reversed_at IS NULL").bind(discordSession?.discordId || null, payment.id).run();
   const member = await env.DB.prepare("SELECT name FROM members WHERE id = ? LIMIT 1").bind(memberId).first();
   return json({ ok: true, message: "Payment reversed for " + (member?.name || "member") + "." });
 }
 
 async function deleteGathering(request, env, existingId) {
   requireSameOrigin(request);
+  await requireDiscordAccess(request, env);
   await requireEditAccess(request, env);
   if (!/^\d+$/.test(existingId)) throw new ApiError(400, "Gathering id is invalid.");
   const season = await currentSeason(env.DB);
@@ -200,6 +324,7 @@ async function deleteGathering(request, env, existingId) {
 
 async function forecastTurnout(request, env) {
   requireSameOrigin(request);
+  await requireDiscordAccess(request, env);
   await requireEditAccess(request, env);
   const apiKey = configuredGeminiKey(env);
   if (!apiKey) {
@@ -209,19 +334,43 @@ async function forecastTurnout(request, env) {
   const proposal = validateForecastInput(body);
   const appState = await loadAppState(env.DB);
   const fetchImpl = typeof env._geminiFetch === "function" ? env._geminiFetch : fetch;
-  const result = await forecastGathering({ appState, proposal, apiKey, fetchImpl });
+  const result = await forecastGatheringWithGuard({
+    db: env.DB,
+    appState,
+    proposal,
+    apiKey,
+    todayIso: mountainToday(),
+    dailyLimit: configuredDailyForecastLimit(env),
+    fetchImpl
+  });
   return json(result);
 }
 
 async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
+  if (path === "/api/auth/discord" && request.method === "GET") return startDiscordLogin(request, env);
+  if (path === "/api/auth/discord/callback" && request.method === "GET") return finishDiscordLogin(request, env);
+  if (path === "/api/auth/logout" && request.method === "POST") return logoutDiscord(request);
+  if (!env.DB) throw new ApiError(503, "Database binding DB is not available.");
   if (path === "/api/state" && request.method === "GET") {
+    await requireDiscordAccess(request, env);
     const [state, unlocked] = await Promise.all([
       loadAppState(env.DB, { liveOnly: url.searchParams.get("scope") === "live" }),
       hasValidEditSession(request, env)
     ]);
-    return json({ ...state, pinRequired: isPinEnabled(env), unlocked, aiEnabled: isGeminiEnabled(env) }, 200, { vary: "Cookie" });
+    return json(
+      {
+        ...state,
+        authRequired: isDiscordAuthEnabled(env),
+        authenticated: true,
+        pinRequired: isPinEnabled(env),
+        unlocked,
+        aiEnabled: isGeminiEnabled(env)
+      },
+      200,
+      { vary: "Cookie" }
+    );
   }
   if (!path.startsWith("/api/")) throw new ApiError(404, "Route not found.");
   if (path === "/api/unlock" && request.method === "POST") return unlockEditing(request, env);
@@ -242,10 +391,14 @@ async function handle(request, env) {
 
 export async function onRequest({ request, env }) {
   try {
-    if (!env.DB) throw new ApiError(503, "Database binding DB is not available.");
     return await handle(request, env);
   } catch (error) {
-    if (error instanceof ApiError) return json({ error: error.message }, error.status);
+    if (error instanceof ApiError) {
+      const payload = error.authRequired
+        ? { error: error.message, authRequired: true, authenticated: false }
+        : { error: error.message };
+      return json(payload, error.status, error.authRequired ? { vary: "Cookie" } : {});
+    }
     const message = String(error?.message || "");
     if (/UNIQUE constraint failed|FOREIGN KEY constraint failed|CHECK constraint failed/i.test(message)) {
       return json({ error: "The change conflicts with existing data or violates a data rule." }, 409);

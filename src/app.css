@@ -875,11 +875,25 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 /* ---------- member: Sun vs Mon compact pill ---------- */
 .msm-head{padding-bottom:0;border-bottom:0}
 
+/* ---------- Discord members-only gate ---------- */
+.auth-gate{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg)}
+.auth-card{width:100%;max-width:420px;background:var(--s1);border:1px solid var(--line);border-radius:var(--r-lg);padding:32px 28px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;box-shadow:var(--shadow)}
+.auth-brand{display:inline-flex;align-items:center;gap:10px;font:700 28px/.95 var(--f-disp);text-transform:uppercase;letter-spacing:.05em}
+.auth-brand b{color:var(--am);font-weight:700}
+.auth-brand svg{width:32px;height:32px;flex:none;color:var(--am)}
+.auth-brand .cut{fill:none;stroke:var(--s1);stroke-width:1.6}
+.auth-title{margin:6px 0 0;font:700 32px/1 var(--f-disp);text-transform:uppercase;letter-spacing:.05em;color:var(--tx)}
+.auth-copy{margin:0;color:var(--mu);font-size:15px;line-height:1.45;max-width:32ch}
+.auth-notice{width:100%;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,138,102,.45);background:rgba(255,138,102,.08);color:var(--co);font-size:14px;line-height:1.4}
+.auth-btn{width:100%;margin-top:6px;text-decoration:none}
+
 /* ---------- trends: Full-House Planner & Turnout Forecaster ---------- */
 .planner-panel{display:flex;flex-direction:column;gap:14px}
 .planner-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .planner-hd .panel-hd{margin:0;display:inline-flex;align-items:center;gap:8px}
+.planner-hd-meta{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
 .planner-meta{color:var(--mu);font-size:13px;font-weight:600;letter-spacing:.02em}
+.planner-quota{color:var(--faint);font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;border:1px solid var(--line);background:var(--s2)}
 .planner-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .planner-days{display:inline-flex;gap:6px;flex:none}
 .planner-days .chip{min-height:42px;padding:0 14px}

@@ -787,4 +787,305 @@ test("POST /api/forecast enforces origin, PIN, and GEMINI_API_KEY configuration,
   assert.equal(forecast.tweaks[0].location, "Studio");
 });
 
+test("Discord OAuth locks all API routes to allowlisted Discord IDs while preserving EDIT_PIN on writes", async () => {
+  const memberList = [
+    { id: "s", name: "Sterling", is_active: 1 },
+    { id: "a", name: "Adam", is_active: 1 }
+  ];
+  const db = {
+    prepare(sql) {
+      return {
+        all: async () => {
+          if (sql.includes("FROM seasons")) return { results: [{ id: 1, name: "2026", closed: 0, imported: 0, is_current: 1 }] };
+          if (sql.includes("FROM members")) return { results: memberList };
+          return { results: [] };
+        }
+      };
+    }
+  };
+
+  // Partial Discord configuration fails closed (503)
+  const partialRes = await onRequest({
+    request: new Request("https://brotime719.com/api/state"),
+    env: { DB: db, DISCORD_CLIENT_ID: "cid-123" }
+  });
+  assert.equal(partialRes.status, 503);
+
+  const discordEnv = {
+    DB: db,
+    DISCORD_CLIENT_ID: "cid-123",
+    DISCORD_CLIENT_SECRET: "csec-xyz",
+    SESSION_SECRET: "super-secret-signing-key",
+    ALLOWED_DISCORD_IDS: "111111111111111111, sterling:222222222222222222",
+    EDIT_PIN: "7190"
+  };
+
+  // Unauthenticated visitor is blocked from /api/state and /api/unlock with authRequired: true
+  const blockedState = await onRequest({
+    request: new Request("https://brotime719.com/api/state"),
+    env: discordEnv
+  });
+  assert.equal(blockedState.status, 401);
+  const blockedBody = await blockedState.json();
+  assert.equal(blockedBody.authRequired, true);
+  assert.equal(blockedBody.authenticated, false);
+  assert.equal(blockedBody.seasons, undefined);
+
+  const blockedUnlock = await onRequest({
+    request: new Request("https://brotime719.com/api/unlock", {
+      method: "POST",
+      headers: { origin: "https://brotime719.com", "content-type": "application/json" },
+      body: JSON.stringify({ pin: "7190" })
+    }),
+    env: discordEnv
+  });
+  assert.equal(blockedUnlock.status, 401);
+  assert.equal((await blockedUnlock.json()).authRequired, true);
+
+  // Step 1: Start Discord OAuth -> 302 to discord.com with state cookie
+  const startRes = await onRequest({
+    request: new Request("https://brotime719.com/api/auth/discord"),
+    env: discordEnv
+  });
+  assert.equal(startRes.status, 302);
+  const redirectUrl = new URL(startRes.headers.get("location"));
+  assert.equal(redirectUrl.origin, "https://discord.com");
+  assert.equal(redirectUrl.searchParams.get("client_id"), "cid-123");
+  assert.equal(redirectUrl.searchParams.get("scope"), "identify");
+  assert.equal(redirectUrl.searchParams.get("redirect_uri"), "https://brotime719.com/api/auth/discord/callback");
+  const stateNonce = redirectUrl.searchParams.get("state");
+  const stateCookie = startRes.headers.get("set-cookie").split(";")[0];
+
+  // Tampered state is rejected
+  const badStateRes = await onRequest({
+    request: new Request("https://brotime719.com/api/auth/discord/callback?code=abc&state=deadbeef", {
+      headers: { cookie: stateCookie }
+    }),
+    env: discordEnv
+  });
+  assert.equal(badStateRes.status, 302);
+  assert.equal(badStateRes.headers.get("location"), "/?auth=expired");
+
+  // Non-allowlisted Discord user is denied
+  const fakeDiscordFetch = (discordUserId) => async (url) => {
+    if (url.includes("/oauth2/token")) {
+      return new Response(JSON.stringify({ access_token: "tok-123" }), { status: 200 });
+    }
+    if (url.includes("/users/@me")) {
+      return new Response(JSON.stringify({ id: discordUserId, username: "tester" }), { status: 200 });
+    }
+    throw new Error("Unexpected Discord URL: " + url);
+  };
+
+  const deniedRes = await onRequest({
+    request: new Request(`https://brotime719.com/api/auth/discord/callback?code=abc&state=${stateNonce}`, {
+      headers: { cookie: stateCookie }
+    }),
+    env: { ...discordEnv, _discordFetch: fakeDiscordFetch("999999999999999999") }
+  });
+  assert.equal(deniedRes.status, 302);
+  assert.equal(deniedRes.headers.get("location"), "/?auth=denied");
+
+  // Allowlisted BroTime user succeeds and receives signed brotime_session cookie
+  const okCallback = await onRequest({
+    request: new Request(`https://brotime719.com/api/auth/discord/callback?code=abc&state=${stateNonce}`, {
+      headers: { cookie: stateCookie }
+    }),
+    env: { ...discordEnv, _discordFetch: fakeDiscordFetch("222222222222222222") }
+  });
+  assert.equal(okCallback.status, 302);
+  assert.equal(okCallback.headers.get("location"), "/");
+  const setCookies = okCallback.headers.getSetCookie();
+  const sessionCookie = setCookies.find((c) => c.startsWith("brotime_session=")).split(";")[0];
+
+  // Signed-in BroTime member can read /api/state, and PIN is still required for editing
+  const okState = await onRequest({
+    request: new Request("https://brotime719.com/api/state", {
+      headers: { cookie: sessionCookie }
+    }),
+    env: discordEnv
+  });
+  assert.equal(okState.status, 200);
+  const stateJson = await okState.json();
+  assert.equal(stateJson.authRequired, true);
+  assert.equal(stateJson.authenticated, true);
+  assert.equal(stateJson.pinRequired, true);
+  assert.equal(stateJson.unlocked, false);
+
+  // Removing their ID from ALLOWED_DISCORD_IDS immediately revokes their session
+  const revokedState = await onRequest({
+    request: new Request("https://brotime719.com/api/state", {
+      headers: { cookie: sessionCookie }
+    }),
+    env: { ...discordEnv, ALLOWED_DISCORD_IDS: "111111111111111111" }
+  });
+  assert.equal(revokedState.status, 401);
+
+  // Logout clears both session and edit cookies
+  const logoutRes = await onRequest({
+    request: new Request("https://brotime719.com/api/auth/logout", {
+      method: "POST",
+      headers: { origin: "https://brotime719.com", cookie: sessionCookie }
+    }),
+    env: discordEnv
+  });
+  assert.equal(logoutRes.status, 200);
+  const cleared = logoutRes.headers.getSetCookie().join("\n");
+  assert.match(cleared, /brotime_session=;/);
+  assert.match(cleared, /brotime_edit=;/);
+});
+
+test("POST /api/forecast caches identical setups in D1 and enforces the daily Gemini call cap", async () => {
+  const memberList = [
+    { id: "a", name: "Adam", is_active: 1 },
+    { id: "i", name: "Isaiah", is_active: 1 },
+    { id: "j", name: "Julian", is_active: 1 },
+    { id: "n", name: "Nathan", is_active: 1 },
+    { id: "s", name: "Sterling", is_active: 1 }
+  ];
+  const attendanceRows = memberList.map((m) => ({
+    id: 1, season_id: 1, date: "2026-10-25", activity: "Board Games", game: "Pummel Party",
+    location: "Studio", notes: "", member_id: m.id, present: 1
+  }));
+  const cacheRows = new Map();
+  const usageRows = new Map();
+
+  const db = {
+    prepare(sql) {
+      let bound = [];
+      const stmt = {
+        bind(...vals) { bound = vals; return stmt; },
+        async all() {
+          if (sql.includes("FROM seasons")) return { results: [{ id: 1, name: "2026", closed: 0, imported: 0, is_current: 1 }] };
+          if (sql.includes("FROM members")) return { results: memberList };
+          if (sql.includes("FROM gatherings")) return { results: attendanceRows };
+          return { results: [] };
+        },
+        async first() {
+          if (sql.includes("FROM forecast_cache")) {
+            const entry = cacheRows.get(bound[0]);
+            return entry ? { response_json: entry.response_json } : null;
+          }
+          if (sql.includes("FROM ai_daily_usage")) {
+            const count = usageRows.get(bound[0]);
+            return count == null ? null : { call_count: count };
+          }
+          return null;
+        },
+        async run() {
+          if (sql.startsWith("CREATE TABLE")) return { success: true, meta: { changes: 0 } };
+          if (sql.includes("INSERT INTO ai_daily_usage")) {
+            if (!usageRows.has(bound[0])) usageRows.set(bound[0], 0);
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (sql.includes("SET call_count = call_count + 1")) {
+            const cur = usageRows.get(bound[0]) || 0;
+            if (cur < bound[1]) {
+              usageRows.set(bound[0], cur + 1);
+              return { success: true, meta: { changes: 1 } };
+            }
+            return { success: true, meta: { changes: 0 } };
+          }
+          if (sql.includes("SET call_count = MAX(0, call_count - 1)")) {
+            const cur = usageRows.get(bound[0]) || 0;
+            usageRows.set(bound[0], Math.max(0, cur - 1));
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (sql.includes("INSERT INTO forecast_cache")) {
+            cacheRows.set(bound[0], { state_fingerprint: bound[4], response_json: bound[5] });
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (sql.includes("DELETE FROM forecast_cache")) {
+            for (const [k, v] of cacheRows.entries()) {
+              if (v.state_fingerprint !== bound[0]) cacheRows.delete(k);
+            }
+            return { success: true, meta: { changes: 1 } };
+          }
+          return { success: true, meta: { changes: 1 } };
+        }
+      };
+      return stmt;
+    }
+  };
+
+  let geminiCalls = 0;
+  const fakeFetch = async (url) => {
+    geminiCalls++;
+    if (url.endsWith("/v1beta/decisions")) {
+      return new Response(JSON.stringify({
+        answers: {
+          attend_a: { type: "noul", noul: 0.9, confidence: 0.9 },
+          attend_i: { type: "noul", noul: 0.9, confidence: 0.9 },
+          attend_j: { type: "noul", noul: 0.9, confidence: 0.9 },
+          attend_n: { type: "noul", noul: 0.9, confidence: 0.9 },
+          attend_s: { type: "noul", noul: 0.9, confidence: 0.9 },
+          full_house: { type: "noul", noul: 0.72, confidence: 0.72 },
+          retention_risk: { type: "score", score: 0.3, confidence: 0.8 }
+        }
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      status: "completed",
+      steps: [{
+        type: "model_output",
+        content: [{
+          type: "text",
+          text: JSON.stringify({
+            verdict: "Strong full-house setup.",
+            memberNotes: [],
+            tweaks: [
+              { title: "Keep Studio", detail: "Studio had 100% turnout.", impact: "Best fit", day: null, activity: null, location: null },
+              { title: "Try Board Games", detail: "High attendance.", impact: "Safe pick", day: null, activity: null, location: null }
+            ]
+          })
+        }]
+      }]
+    }), { status: 200 });
+  };
+
+  const runReq = (payload) => onRequest({
+    request: new Request("https://brotime719.com/api/forecast", {
+      method: "POST",
+      headers: { origin: "https://brotime719.com", "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    }),
+    env: { DB: db, GEMINI_API_KEY: "test-key", GEMINI_DAILY_LIMIT: "2", _geminiFetch: fakeFetch }
+  });
+
+  // 1st call: cache miss -> calls Gemini (2 HTTP requests: decisions + interactions)
+  const r1 = await (await runReq({ day: "Sunday", activity: "Board Games", location: "Studio" })).json();
+  assert.equal(r1.cached, false);
+  assert.deepEqual(r1.quota, { used: 1, limit: 2, remaining: 1 });
+  assert.equal(geminiCalls, 2);
+
+  // 2nd identical call: cache hit -> 0 Gemini calls, quota untouched
+  const r2 = await (await runReq({ day: "Sunday", activity: "Board Games", location: "Studio" })).json();
+  assert.equal(r2.cached, true);
+  assert.deepEqual(r2.quota, { used: 1, limit: 2, remaining: 1 });
+  assert.equal(geminiCalls, 2);
+
+  // 3rd call (different setup): uses 2nd and final daily slot
+  const r3 = await (await runReq({ day: "Monday", activity: "Poker", location: "Studio" })).json();
+  assert.equal(r3.cached, false);
+  assert.deepEqual(r3.quota, { used: 2, limit: 2, remaining: 0 });
+  assert.equal(geminiCalls, 4);
+
+  // 4th call (new uncached setup): blocked by daily cap (429)
+  const r4 = await runReq({ day: "Monday", activity: "Billiards", location: "" });
+  assert.equal(r4.status, 429);
+  assert.equal(geminiCalls, 4);
+
+  // Previously cached setup STILL works even after hitting daily cap!
+  const r5 = await runReq({ day: "Sunday", activity: "Board Games", location: "Studio" });
+  assert.equal(r5.status, 200);
+  assert.equal((await r5.json()).cached, true);
+  assert.equal(geminiCalls, 4);
+
+  // Attendance mutation invalidates fingerprint -> misses cache and hits daily cap
+  attendanceRows[0].present = 0;
+  const r6 = await runReq({ day: "Sunday", activity: "Board Games", location: "Studio" });
+  assert.equal(r6.status, 429);
+});
+
+
 
