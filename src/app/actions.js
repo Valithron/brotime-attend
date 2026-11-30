@@ -25,8 +25,9 @@ function applyActivityField(entry, field, value, seasons) {
     return { ...entry, activity: 'Video Games', gameChoice: hasWardogs ? 'Wardogs' : 'Other', gameOther: hasWardogs ? '' : 'Wardogs' };
   }
   if (field === 'activity' && String(value).trim().toLowerCase() !== String(entry.activity || '').trim().toLowerCase()) {
-    const next = { ...entry, activity: value, gameChoice: '', gameOther: '' };
-    if (isDiscGolf(value) || isDiscGolf(entry.activity)) {
+    const canonical = normalizeActivity(value);
+    const next = { ...entry, activity: canonical, gameChoice: '', gameOther: '' };
+    if (isDiscGolf(canonical) || isDiscGolf(entry.activity)) {
       next.locationChoice = '';
       next.locationOther = '';
     }

@@ -7,6 +7,8 @@ const CANONICAL_ACTIVITIES = {
   'mixed activities': 'Mixed Activities',
   poker: 'Poker',
   'juice/wine night': 'Juice/Wine Night',
+  billiards: 'Billiards',
+  pool: 'Billiards',
   other: 'Other'
 };
 
@@ -24,6 +26,7 @@ function normalizeActivity(value) {
 function normalizeGame(value) {
   const trimmed = String(value || '').trim();
   if (/^war\s*dogs$/i.test(trimmed)) return 'Wardogs';
+  if (/^pool$/i.test(trimmed)) return 'Billiards';
   return trimmed;
 }
 
@@ -60,10 +63,12 @@ function sessionActivities(s) {
 }
 
 function formatActivityMetaItem(item) {
+  const activity = String(item.activity || '').trim();
   const game = String(item.game || '').trim();
   const location = String(item.location || '').trim();
-  if (game && location && game.toLowerCase() === location.toLowerCase()) return game;
-  return [game, location].filter(Boolean).join(' · ');
+  const showGame = game && game.toLowerCase() !== activity.toLowerCase() ? game : '';
+  if (showGame && location && showGame.toLowerCase() === location.toLowerCase()) return showGame;
+  return [showGame, location].filter(Boolean).join(' · ');
 }
 
 function formatSessionTitle(s) {
@@ -86,7 +91,12 @@ function formatSessionMeta(s) {
   if (acts.length === 1) return formatActivityMetaItem(acts[0]);
   const sharedLoc = sharedActivityLocation(acts);
   if (sharedLoc) {
-    const details = [...new Set(acts.map((a) => String(a.game || '').trim()).filter(Boolean))];
+    const details = [...new Set(acts
+      .map((a) => {
+        const g = String(a.game || '').trim();
+        return g && g.toLowerCase() !== String(a.activity || '').trim().toLowerCase() ? g : '';
+      })
+      .filter(Boolean))];
     const dedupedDetails = details.filter((d) => d.toLowerCase() !== sharedLoc.toLowerCase());
     if (!dedupedDetails.length) return sharedLoc;
     return dedupedDetails.join(' + ') + ' · ' + sharedLoc;

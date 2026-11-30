@@ -124,7 +124,9 @@ function shareMetadataLine(session) {
     if (sharedLoc) {
       const parts = acts.map((a) => {
         const g = String(a.game || '').trim();
-        return g && g.toLowerCase() !== sharedLoc.toLowerCase() ? a.activity + ' (' + g + ')' : a.activity;
+        return g && g.toLowerCase() !== sharedLoc.toLowerCase() && g.toLowerCase() !== a.activity.toLowerCase()
+          ? a.activity + ' (' + g + ')'
+          : a.activity;
       }).join(' + ');
       return parts + ' · ' + sharedLoc;
     }
@@ -133,12 +135,15 @@ function shareMetadataLine(session) {
       return m ? a.activity + ' (' + m + ')' : a.activity;
     }).join(' + ');
   }
-  const activity = String(session.activity || '').trim();
-  const game = String(session.game || '').trim();
+  const rawActivity = String(session.activity || '').trim();
+  const rawGame = String(session.game || '').trim();
+  const activity = /^pool$/i.test(rawActivity) ? 'Billiards' : rawActivity;
+  const game = /^pool$/i.test(rawGame) ? 'Billiards' : rawGame;
   const location = String(session.location || '').trim();
-  const meta = game && location && game.toLowerCase() === location.toLowerCase()
-    ? [activity, game]
-    : [activity, game, location];
+  const showGame = game && game.toLowerCase() !== activity.toLowerCase() ? game : '';
+  const meta = showGame && location && showGame.toLowerCase() === location.toLowerCase()
+    ? [activity, showGame]
+    : [activity, showGame, location];
   return meta.filter(Boolean).join(' · ');
 }
 
@@ -219,6 +224,14 @@ function buildContext(S) {
   return { S: S, season: season, memberList: memberList, isHistorical: isHistorical, C: C, L: L, canEdit: canEdit, view: view, mem: mem, totals: totals, liveOwed: liveOwed, share: share };
 }
 
+function formatSessionNotes(s) {
+  const notes = String((s && s.notes) || '');
+  if (!notes) return '';
+  const hasBilliards = sessionActivities(s).some((a) => a.activity.toLowerCase() === 'billiards');
+  if (!hasBilliards) return notes;
+  return notes.replace(/\bPool\b/g, 'Billiards').replace(/\bpool\b/g, 'billiards');
+}
+
 function sessionRow(ctx, bind, r) {
   const d = fmtDate(r.s.date);
   const open = ctx.S.openId === r.s.id;
@@ -228,11 +241,12 @@ function sessionRow(ctx, bind, r) {
   const away = orderedOutcomes.filter((o) => !o.here && !o.unknown).map((o) => o.name + (o.beer ? ' (beer earned)' : ''));
   const title = formatSessionTitle(r.s);
   const eventMeta = formatSessionMeta(r.s);
+  const notes = formatSessionNotes(r.s);
   return {
     ...eventShareView(ctx.S, r.s.id, false, bind),
     isRow: true, isHead: false, label: '', id: r.s.id, wd: d.wd, d: d.d, mo: d.mo, when: d.when,
     activity: title, eventMeta: eventMeta, hasEventMeta: !!eventMeta, location: r.s.location || '',
-    notes: r.s.notes, hasNotes: !!r.s.notes, allHere: allHere,
+    notes: notes, hasNotes: !!notes, allHere: allHere,
     open: open, canEdit: ctx.canEdit, rowCls: open ? 'open' : '', dotCls: anyBeer ? 'beer' : (allHere ? 'full' : ''),
     aria: title + (eventMeta ? ', ' + eventMeta : '') + ', ' + d.wd + ' ' + d.when + ', ' + (allHere ? 'everyone present' : 'absent: ' + (away.join(', ') || 'none')),
     chips: orderedOutcomes.map((o) => ({ initial: o.initial, cls: cellCls(o), tip: o.name + ' ' + outcomeText(o) })),

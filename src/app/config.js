@@ -79,7 +79,7 @@ const ALL_MEMBERS = [...MEMBERS, { id: 'john', name: 'John', alumni: true }];
    Every people-facing list uses this alphabetical display order instead. */
 const DISPLAY_MEMBERS = [...MEMBERS].sort((a, b) => a.name.localeCompare(b.name));
 const ALL_DISPLAY_MEMBERS = [...ALL_MEMBERS].sort((a, b) => a.name.localeCompare(b.name));
-const DEFAULT_ACTIVITIES = ['Video Games', 'Board Games', 'Disc Golf', 'Movie Night', 'Poker', 'Juice/Wine Night', 'Other'];
+const DEFAULT_ACTIVITIES = ['Video Games', 'Board Games', 'Disc Golf', 'Movie Night', 'Poker', 'Juice/Wine Night', 'Billiards', 'Other'];
 const LOCATION_OPTIONS = ['Studio', "Sterling's House", "Adam's House", "Julian's House", "Nathan's House", "Isaiah's House", "Oliver Parents' House", 'Restaurant'];
 const DETAIL_META = {
   'video games': { label: 'Video game', choose: 'Choose video game', enter: 'Enter video game' },
@@ -88,6 +88,7 @@ const DETAIL_META = {
   'disc golf': { label: 'Course', choose: 'Choose course', enter: 'Enter course' },
   poker: { label: 'Poker game', choose: 'Choose poker game', enter: 'Enter poker game' },
   'juice/wine night': { label: 'Drink / Theme', choose: 'Choose drink or theme', enter: 'Enter drink or theme' },
+  billiards: { label: 'Billiards game', choose: 'Choose billiards game', enter: 'Enter billiards game' },
   other: { label: 'Details', choose: 'Choose activity', enter: 'Enter activity' }
 };
 const GLASS_INNER = 116; // liquid column height in the glass svg (user units)

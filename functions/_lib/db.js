@@ -8,6 +8,8 @@ const CANONICAL_ACTIVITIES = {
   "mixed activities": "Mixed Activities",
   poker: "Poker",
   "juice/wine night": "Juice/Wine Night",
+  billiards: "Billiards",
+  pool: "Billiards",
   other: "Other"
 };
 
@@ -19,6 +21,7 @@ export function normalizeActivity(value) {
 export function normalizeGame(value) {
   const trimmed = typeof value === "string" ? value.trim() : "";
   if (/^war\s*dogs$/i.test(trimmed)) return "Wardogs";
+  if (/^pool$/i.test(trimmed)) return "Billiards";
   return trimmed;
 }
 

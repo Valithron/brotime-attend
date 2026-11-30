@@ -552,3 +552,39 @@ test("multi-activity gatherings and disc golf course-only entries validate and p
   // 1 gathering insert + 5 attendance inserts + 2 gathering_activities inserts
   assert.equal(db.batches[0].length, 8);
 });
+
+test("Pool activity and game values normalize to Billiards in API validation and state loading", async () => {
+  const memberIds = members.map((m) => m.id);
+  const validated = validateGathering({
+    date: "2026-11-15",
+    activity: "Pool",
+    game: "pool",
+    location: "The Crooked Cue",
+    attendance
+  }, memberIds);
+  assert.equal(validated.activity, "Billiards");
+  assert.equal(validated.game, "Billiards");
+  assert.deepEqual(validated.activities, [{ activity: "Billiards", game: "Billiards", location: "The Crooked Cue" }]);
+
+  const rows = [{
+    id: 37, season_id: 1, date: "2025-06-16", activity: "Billiards", game: "Pool",
+    location: "The Crooked Cue", notes: "", member_id: "s", present: 1
+  }];
+  const db = {
+    prepare(sql) {
+      return {
+        all: async () => {
+          if (sql.includes("FROM seasons")) return { results: [{ id: 1, name: "2025", closed: 1, imported: 1, is_current: 0 }] };
+          if (sql.includes("FROM members")) return { results: [{ id: "s", name: "Sterling", is_active: 1 }] };
+          if (sql.includes("FROM gatherings")) return { results: rows };
+          return { results: [] };
+        }
+      };
+    }
+  };
+  const state = await loadAppState(db);
+  assert.deepEqual(state.seasons[0].sessions[0].activities, [
+    { activity: "Billiards", game: "Billiards", location: "The Crooked Cue" }
+  ]);
+});
+

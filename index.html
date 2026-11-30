@@ -2105,7 +2105,7 @@ const ALL_MEMBERS = [...MEMBERS, { id: 'john', name: 'John', alumni: true }];
    Every people-facing list uses this alphabetical display order instead. */
 const DISPLAY_MEMBERS = [...MEMBERS].sort((a, b) => a.name.localeCompare(b.name));
 const ALL_DISPLAY_MEMBERS = [...ALL_MEMBERS].sort((a, b) => a.name.localeCompare(b.name));
-const DEFAULT_ACTIVITIES = ['Video Games', 'Board Games', 'Disc Golf', 'Movie Night', 'Poker', 'Juice/Wine Night', 'Other'];
+const DEFAULT_ACTIVITIES = ['Video Games', 'Board Games', 'Disc Golf', 'Movie Night', 'Poker', 'Juice/Wine Night', 'Billiards', 'Other'];
 const LOCATION_OPTIONS = ['Studio', "Sterling's House", "Adam's House", "Julian's House", "Nathan's House", "Isaiah's House", "Oliver Parents' House", 'Restaurant'];
 const DETAIL_META = {
   'video games': { label: 'Video game', choose: 'Choose video game', enter: 'Enter video game' },
@@ -2114,6 +2114,7 @@ const DETAIL_META = {
   'disc golf': { label: 'Course', choose: 'Choose course', enter: 'Enter course' },
   poker: { label: 'Poker game', choose: 'Choose poker game', enter: 'Enter poker game' },
   'juice/wine night': { label: 'Drink / Theme', choose: 'Choose drink or theme', enter: 'Enter drink or theme' },
+  billiards: { label: 'Billiards game', choose: 'Choose billiards game', enter: 'Enter billiards game' },
   other: { label: 'Details', choose: 'Choose activity', enter: 'Enter activity' }
 };
 const GLASS_INNER = 116; // liquid column height in the glass svg (user units)
@@ -2128,6 +2129,8 @@ const CANONICAL_ACTIVITIES = {
   'mixed activities': 'Mixed Activities',
   poker: 'Poker',
   'juice/wine night': 'Juice/Wine Night',
+  billiards: 'Billiards',
+  pool: 'Billiards',
   other: 'Other'
 };
 
@@ -2145,6 +2148,7 @@ function normalizeActivity(value) {
 function normalizeGame(value) {
   const trimmed = String(value || '').trim();
   if (/^war\s*dogs$/i.test(trimmed)) return 'Wardogs';
+  if (/^pool$/i.test(trimmed)) return 'Billiards';
   return trimmed;
 }
 
@@ -2181,10 +2185,12 @@ function sessionActivities(s) {
 }
 
 function formatActivityMetaItem(item) {
+  const activity = String(item.activity || '').trim();
   const game = String(item.game || '').trim();
   const location = String(item.location || '').trim();
-  if (game && location && game.toLowerCase() === location.toLowerCase()) return game;
-  return [game, location].filter(Boolean).join(' · ');
+  const showGame = game && game.toLowerCase() !== activity.toLowerCase() ? game : '';
+  if (showGame && location && showGame.toLowerCase() === location.toLowerCase()) return showGame;
+  return [showGame, location].filter(Boolean).join(' · ');
 }
 
 function formatSessionTitle(s) {
@@ -2207,7 +2213,12 @@ function formatSessionMeta(s) {
   if (acts.length === 1) return formatActivityMetaItem(acts[0]);
   const sharedLoc = sharedActivityLocation(acts);
   if (sharedLoc) {
-    const details = [...new Set(acts.map((a) => String(a.game || '').trim()).filter(Boolean))];
+    const details = [...new Set(acts
+      .map((a) => {
+        const g = String(a.game || '').trim();
+        return g && g.toLowerCase() !== String(a.activity || '').trim().toLowerCase() ? g : '';
+      })
+      .filter(Boolean))];
     const dedupedDetails = details.filter((d) => d.toLowerCase() !== sharedLoc.toLowerCase());
     if (!dedupedDetails.length) return sharedLoc;
     return dedupedDetails.join(' + ') + ' · ' + sharedLoc;
@@ -2623,8 +2634,9 @@ function applyActivityField(entry, field, value, seasons) {
     return { ...entry, activity: 'Video Games', gameChoice: hasWardogs ? 'Wardogs' : 'Other', gameOther: hasWardogs ? '' : 'Wardogs' };
   }
   if (field === 'activity' && String(value).trim().toLowerCase() !== String(entry.activity || '').trim().toLowerCase()) {
-    const next = { ...entry, activity: value, gameChoice: '', gameOther: '' };
-    if (isDiscGolf(value) || isDiscGolf(entry.activity)) {
+    const canonical = normalizeActivity(value);
+    const next = { ...entry, activity: canonical, gameChoice: '', gameOther: '' };
+    if (isDiscGolf(canonical) || isDiscGolf(entry.activity)) {
       next.locationChoice = '';
       next.locationOther = '';
     }
@@ -2885,7 +2897,9 @@ function shareMetadataLine(session) {
     if (sharedLoc) {
       const parts = acts.map((a) => {
         const g = String(a.game || '').trim();
-        return g && g.toLowerCase() !== sharedLoc.toLowerCase() ? a.activity + ' (' + g + ')' : a.activity;
+        return g && g.toLowerCase() !== sharedLoc.toLowerCase() && g.toLowerCase() !== a.activity.toLowerCase()
+          ? a.activity + ' (' + g + ')'
+          : a.activity;
       }).join(' + ');
       return parts + ' · ' + sharedLoc;
     }
@@ -2894,12 +2908,15 @@ function shareMetadataLine(session) {
       return m ? a.activity + ' (' + m + ')' : a.activity;
     }).join(' + ');
   }
-  const activity = String(session.activity || '').trim();
-  const game = String(session.game || '').trim();
+  const rawActivity = String(session.activity || '').trim();
+  const rawGame = String(session.game || '').trim();
+  const activity = /^pool$/i.test(rawActivity) ? 'Billiards' : rawActivity;
+  const game = /^pool$/i.test(rawGame) ? 'Billiards' : rawGame;
   const location = String(session.location || '').trim();
-  const meta = game && location && game.toLowerCase() === location.toLowerCase()
-    ? [activity, game]
-    : [activity, game, location];
+  const showGame = game && game.toLowerCase() !== activity.toLowerCase() ? game : '';
+  const meta = showGame && location && showGame.toLowerCase() === location.toLowerCase()
+    ? [activity, showGame]
+    : [activity, showGame, location];
   return meta.filter(Boolean).join(' · ');
 }
 
@@ -2980,6 +2997,14 @@ function buildContext(S) {
   return { S: S, season: season, memberList: memberList, isHistorical: isHistorical, C: C, L: L, canEdit: canEdit, view: view, mem: mem, totals: totals, liveOwed: liveOwed, share: share };
 }
 
+function formatSessionNotes(s) {
+  const notes = String((s && s.notes) || '');
+  if (!notes) return '';
+  const hasBilliards = sessionActivities(s).some((a) => a.activity.toLowerCase() === 'billiards');
+  if (!hasBilliards) return notes;
+  return notes.replace(/\bPool\b/g, 'Billiards').replace(/\bpool\b/g, 'billiards');
+}
+
 function sessionRow(ctx, bind, r) {
   const d = fmtDate(r.s.date);
   const open = ctx.S.openId === r.s.id;
@@ -2989,11 +3014,12 @@ function sessionRow(ctx, bind, r) {
   const away = orderedOutcomes.filter((o) => !o.here && !o.unknown).map((o) => o.name + (o.beer ? ' (beer earned)' : ''));
   const title = formatSessionTitle(r.s);
   const eventMeta = formatSessionMeta(r.s);
+  const notes = formatSessionNotes(r.s);
   return {
     ...eventShareView(ctx.S, r.s.id, false, bind),
     isRow: true, isHead: false, label: '', id: r.s.id, wd: d.wd, d: d.d, mo: d.mo, when: d.when,
     activity: title, eventMeta: eventMeta, hasEventMeta: !!eventMeta, location: r.s.location || '',
-    notes: r.s.notes, hasNotes: !!r.s.notes, allHere: allHere,
+    notes: notes, hasNotes: !!notes, allHere: allHere,
     open: open, canEdit: ctx.canEdit, rowCls: open ? 'open' : '', dotCls: anyBeer ? 'beer' : (allHere ? 'full' : ''),
     aria: title + (eventMeta ? ', ' + eventMeta : '') + ', ' + d.wd + ' ' + d.when + ', ' + (allHere ? 'everyone present' : 'absent: ' + (away.join(', ') || 'none')),
     chips: orderedOutcomes.map((o) => ({ initial: o.initial, cls: cellCls(o), tip: o.name + ' ' + outcomeText(o) })),

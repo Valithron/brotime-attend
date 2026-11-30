@@ -59,6 +59,7 @@
 - **Categories, Games & Locations:**
   - Canonical Title Case categories: `Video Games`, `Board Games`, `Disc Golf`, `Movie Night`, `Poker`, `Juice/Wine Night`, `Billiards`, `Other` (plus `Unrecorded` and `Skipped` for archive completeness).
   - `Wardogs` is strictly one word (`normalizeGame`).
+  - `Billiards` is the canonical term (normalize `Pool` → `Billiards` across categories, games, display, and `migrations/0009_normalize_billiards.sql`).
   - `Pummel Party`, `Star Realms`, `Zombicide`, `Love Letter`, and `Plunder: A Pirate's Life` belong under `Board Games`.
   - `Oliver Parents' House` is the canonical name for Adam & Julian's parents' house.
   - `Unrecorded` is excluded from Category stats and Record chips (kept in overall totals and History). `Skipped` stays off Record chips and Member Strongest/Soft-spot callouts.

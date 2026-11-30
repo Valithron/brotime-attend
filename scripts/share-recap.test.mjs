@@ -682,3 +682,59 @@ test('board tile matrix shows all gatherings beyond 24 and labels year changes',
   assert.equal(board.matrix.cols[0].mo, "Jan '25");
   assert.equal(board.matrix.cols[26].mo, "Oct '26");
 });
+
+test('Pool normalizes to Billiards across History, Trends, Members, Record form, and recaps', () => {
+  const context = makeContext();
+  const state = context.initialState(false);
+  state.today = '2026-11-29';
+  state.seasons = [
+    {
+      id: 2, name: '2025', closed: true, imported: true,
+      sessions: [
+        session(5, '2024-10-27', {
+          id: 6, activity: 'Billiards', game: 'Pool', location: "Rac'm",
+          notes: "Pool at Rac'm (low turnout; only Adam showed up)."
+        }),
+        session(5, '2025-06-16', {
+          id: 37, activity: 'Pool', game: 'Pool', location: 'The Crooked Cue',
+          notes: 'June 16, Billiards.'
+        })
+      ],
+      paid: {}
+    },
+    { id: 1, name: '2026', closed: false, imported: false, sessions: [], paid: { s: [], a: [], j: [], n: [], i: [] } }
+  ];
+
+  // Record form includes Billiards with Billiards detail metadata and normalized dropdown options
+  state.form.activity = 'Billiards';
+  const rec = context.SelectorsForTest.record(context.buildContext(state), () => () => {});
+  assert.ok(rec.actChips.some((c) => c.name === 'Billiards'));
+  assert.equal(rec.detailLabel, 'Billiards game');
+  assert.deepEqual(Array.from(rec.detailOptions, (o) => o.name), ['Billiards']);
+  assert.equal(context.selectedGame({ gameChoice: 'Other', gameOther: 'Pool' }), 'Billiards');
+
+  // History shows Billiards with non-redundant location meta and normalized notes
+  state.viewId = 'all';
+  state.boardMode = 'trends';
+  const ctx = context.buildContext(state);
+  const hist = context.SelectorsForTest.history(ctx, () => () => {});
+  const rows = hist.history.filter((x) => x.isRow);
+  const racm = rows.find((r) => r.id === 6);
+  const cue = rows.find((r) => r.id === 37);
+  assert.equal(racm.activity, 'Billiards');
+  assert.equal(racm.eventMeta, "Rac'm");
+  assert.equal(racm.notes, "Billiards at Rac'm (low turnout; only Adam showed up).");
+  assert.equal(cue.activity, 'Billiards');
+  assert.equal(cue.eventMeta, 'The Crooked Cue');
+
+  // Trends and Members Games panels use Billiards, never Pool
+  const board = context.SelectorsForTest.board(ctx, () => () => {});
+  assert.deepEqual(Array.from(board.trends.gameUnits, (g) => g.name), ['Billiards']);
+  const member = context.SelectorsForTest.member(ctx, () => () => {});
+  assert.deepEqual(Array.from(member.mv.gameUnits, (g) => g.name), ['Billiards']);
+
+  // Recap shows Billiards · The Crooked Cue without Pool or duplicated Billiards
+  const recap = context.shareMessage(state.seasons[0].sessions[1], state.seasons[0]);
+  assert.equal(recap.split('\n')[1], 'Billiards · The Crooked Cue');
+});
+
