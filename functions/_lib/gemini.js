@@ -353,15 +353,15 @@ const defaultFetch = (url, init) => fetch(url, init);
 function mapGeminiHttpError(step, status, body, fallback) {
   const detail = String(body?.error?.message || body?.[0]?.error?.message || body?.message || "").trim();
   if (status === 401 || status === 403) {
-    return new ApiError(502, `Gemini ${step} rejected GEMINI_API_KEY (HTTP ${status}). Verify the key in Cloudflare Pages settings.`);
+    return new ApiError(422, `Gemini ${step} rejected GEMINI_API_KEY (HTTP ${status}). Verify the key in Cloudflare Pages settings.`);
   }
   if (status === 429) {
     return new ApiError(429, `Gemini ${step} rate limit reached (HTTP 429). Try forecasting again in a moment.`);
   }
   if (detail) {
-    return new ApiError(502, `Gemini ${step} failed (HTTP ${status}): ${detail}`);
+    return new ApiError(422, `Gemini ${step} failed (HTTP ${status}): ${detail}`);
   }
-  return new ApiError(502, `${fallback} (HTTP ${status})`);
+  return new ApiError(422, `${fallback} (HTTP ${status})`);
 }
 
 export async function callGeminiDecisions({ apiKey, dossierText, proposal, membersMeta, fetchImpl = defaultFetch }) {
@@ -579,19 +579,19 @@ export async function callGeminiAdvisor({ apiKey, dossierText, proposal, decisio
     throw mapGeminiHttpError("Interactions API", response.status, data, "Gemini could not generate retention recommendations.");
   }
   if (data.status && data.status !== "completed") {
-    throw new ApiError(502, `Gemini did not finish generating the retention briefing (status: ${data.status}).`);
+    throw new ApiError(422, `Gemini did not finish generating the retention briefing (status: ${data.status}).`);
   }
 
   const rawText = extractInteractionText(data);
   if (!rawText) {
-    throw new ApiError(502, "Gemini returned an empty retention briefing.");
+    throw new ApiError(422, "Gemini returned an empty retention briefing.");
   }
 
   let parsed = null;
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    throw new ApiError(502, "Gemini returned malformed JSON for the retention briefing.");
+    throw new ApiError(422, "Gemini returned malformed JSON for the retention briefing.");
   }
 
   const noteById = new Map();
