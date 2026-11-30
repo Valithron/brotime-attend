@@ -48,8 +48,9 @@ function initialState(demo) {
     histFilter: 'all', ledgerFilter: 'owed', openId: null, menu: null,
     confirmNew: false, confirmDel: false, toast: null,
     share: { status: 'idle', text: '', error: '', id: null },
-    pinRequired: false, unlocked: true,
+    pinRequired: false, unlocked: true, aiEnabled: true,
     pinModal: { open: false, value: '', error: '', busy: false, pending: null },
+    planner: { day: 'Sunday', activity: '', location: '', busy: false, error: '', result: null },
     form: blankForm(today), nextId: 5000, today: today
   };
 }

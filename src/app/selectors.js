@@ -1100,6 +1100,122 @@ function buildSunMon(ctx) {
   };
 }
 
+function emptyPlannerView() {
+  return {
+    days: [], activity: '', activityOptions: [], location: '', locationOptions: [],
+    isDiscGolf: false, showLocation: true,
+    busy: false, btnLabel: 'Forecast', btnDisabled: false, run: null,
+    hasError: false, errorText: '', showSetupNote: false,
+    hasResult: false, noResult: true,
+    setupSummary: '', sampleSub: '', expectedText: '', fullHouseText: '', fullHouseCls: '',
+    riskLabel: '', riskCls: '', verdict: '', hasVerdict: false,
+    members: [], hasTweaks: false, tweaks: []
+  };
+}
+
+function buildPlannerView(ctx, bind) {
+  const S = ctx.S;
+  const p = S.planner || { day: 'Sunday', activity: '', location: '', busy: false, error: '', result: null };
+  const day = p.day === 'Monday' ? 'Monday' : 'Sunday';
+  const activity = p.activity || '';
+  const disc = isDiscGolf(activity);
+  const location = disc ? '' : (p.location || '');
+
+  const locNames = liveLocationsFor(S.seasons);
+  if (location && !locNames.some((n) => n.toLowerCase() === location.toLowerCase())) {
+    locNames.push(location);
+  }
+
+  const res = p.result;
+  const summary = res && res.summary ? res.summary : null;
+  const proposal = res && res.proposal ? res.proposal : null;
+  const setupSummary = proposal
+    ? [proposal.day, proposal.activity || 'Any activity', isDiscGolf(proposal.activity) ? 'Disc Golf course' : (proposal.location || 'Any location')].join(' · ')
+    : '';
+  const fullPct = summary ? Number(summary.fullHousePct) || 0 : 0;
+  const riskLevel = summary ? String(summary.riskLevel || 'moderate') : 'moderate';
+  const riskLabel = riskLevel === 'low' ? 'Low' : (riskLevel === 'high' ? 'High' : 'Moderate');
+
+  const members = res && Array.isArray(res.members)
+    ? res.members.map((m) => {
+        const pctVal = Math.max(0, Math.min(100, Math.round(Number(m.pct) || 0)));
+        const strikes = Number(m.strikes) || 0;
+        const tierCls = m.tier === 'strong' ? 'strong' : (m.tier === 'risk' ? 'risk' : 'watch');
+        return {
+          id: m.id,
+          name: m.name,
+          initial: String(m.name || '?')[0],
+          pctText: pctVal + '%',
+          barW: pctVal + '%',
+          tierCls,
+          hasStrikeWarn: strikes >= 3,
+          strikeText: strikes + '/' + STRIKE_LIMIT,
+          strikeCls: strikes >= STRIKE_LIMIT - 1 ? 'hot' : 'warm',
+          factor: m.factor || '',
+          hasFactor: !!m.factor,
+          open: bind('openMember', { id: m.id }),
+          aria: m.name + ': ' + pctVal + '% predicted attendance' + (strikes ? ', ' + strikes + ' of ' + STRIKE_LIMIT + ' strikes' : '') + (m.factor ? '. ' + m.factor : '')
+        };
+      })
+    : [];
+
+  const tweaks = res && Array.isArray(res.tweaks)
+    ? res.tweaks.map((t) => {
+        const nextDay = t.day || day;
+        const nextAct = t.activity != null ? t.activity : activity;
+        const nextLoc = isDiscGolf(nextAct) ? '' : (t.location != null ? t.location : location);
+        const changesSetup = !!(t.day || t.activity || t.location) && (
+          nextDay !== day ||
+          nextAct.toLowerCase() !== activity.toLowerCase() ||
+          nextLoc.toLowerCase() !== location.toLowerCase()
+        );
+        return {
+          title: t.title || '',
+          detail: t.detail || '',
+          impact: t.impact || '',
+          hasImpact: !!t.impact,
+          canApply: changesSetup,
+          applyLabel: 'Try this',
+          apply: bind('tryPlannerTweak', { day: t.day || null, activity: t.activity != null ? t.activity : null, location: t.location != null ? t.location : null })
+        };
+      })
+    : [];
+
+  return {
+    days: [
+      { key: 'Sunday', label: 'Sun', cls: day === 'Sunday' ? 'on' : '', on: day === 'Sunday', pick: bind('setPlannerField', { field: 'day', value: 'Sunday' }) },
+      { key: 'Monday', label: 'Mon', cls: day === 'Monday' ? 'on' : '', on: day === 'Monday', pick: bind('setPlannerField', { field: 'day', value: 'Monday' }) }
+    ],
+    activity,
+    activityOptions: DEFAULT_ACTIVITIES.map((name) => ({ name })),
+    location,
+    locationOptions: locNames.map((name) => ({ name })),
+    isDiscGolf: disc,
+    showLocation: !disc,
+    busy: !!p.busy,
+    btnLabel: p.busy ? 'Forecasting…' : 'Forecast',
+    btnDisabled: !!p.busy,
+    run: bind('runForecast'),
+    hasError: !!p.error,
+    errorText: p.error || '',
+    showSetupNote: S.aiEnabled === false && !res && !p.error,
+    hasResult: !!res,
+    noResult: !res && !p.busy,
+    setupSummary,
+    sampleSub: summary && summary.sampleSize ? 'Across ' + plural(summary.sampleSize, 'gathering', 'gatherings') : '',
+    expectedText: summary ? Number(summary.expectedHeadcount).toFixed(1) + ' / ' + MEMBERS.length : '',
+    fullHouseText: summary ? fullPct + '%' : '',
+    fullHouseCls: fullPct >= 65 ? 'full' : (fullPct < 35 ? 'risk' : 'mid'),
+    riskLabel,
+    riskCls: riskLevel,
+    verdict: summary && summary.verdict ? summary.verdict : '',
+    hasVerdict: !!(summary && summary.verdict),
+    members,
+    hasTweaks: tweaks.length > 0,
+    tweaks
+  };
+}
+
 function buildGroupTrends(ctx, bind) {
   const rows = ctx.C.rows;
   let totalPresent = 0;
@@ -1210,6 +1326,7 @@ function buildGroupTrends(ctx, bind) {
   const sunMon = buildSunMon(ctx);
   const contrib = buildContribMatrix(rows, ctx.S.today, bind);
   const race = buildSeasonRace(ctx, bind);
+  const planner = buildPlannerView(ctx, bind);
 
   return {
     kpis: [
@@ -1218,6 +1335,7 @@ function buildGroupTrends(ctx, bind) {
       { label: 'Full Houses', val: String(fullHouses), sub: rows.length ? fullPct + '% of nights' : '' },
       { label: 'Full Streak', val: String(bestFullStreak), sub: bestFullStreak === 1 ? 'night best' : 'nights best' }
     ],
+    planner,
     contrib,
     race,
     catMatrix,
@@ -1362,7 +1480,7 @@ const SELECTORS = {
     }));
     const trends = boardMode === 'trends'
       ? buildGroupTrends(ctx, bind)
-      : { kpis: [], contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, catMatrix: { hasCatMatrix: false, cols: [], rows: [], colStyle: '' }, gameUnits: [], hasGameUnits: false, discUnits: [], hasDiscUnits: false, locVisits: [], hasLocVisits: false, studioAway: { hasStudioAway: false, studioN: 0, awayN: 0, ticks: [], rows: [] }, coAttend: { hasCo: false, cols: [], rows: [], colStyle: '' }, sizeHist: { hasSizeHist: false, buckets: [] }, sunMon: { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
+      : { kpis: [], planner: emptyPlannerView(), contrib: { hasContrib: false, monthTicks: [], years: [] }, race: { hasRace: false, avgPoints: '', series: [], ends: [], ticks: [], datesAttr: '', startLabel: '', endLabel: '', hasFocus: false }, catMatrix: { hasCatMatrix: false, cols: [], rows: [], colStyle: '' }, gameUnits: [], hasGameUnits: false, discUnits: [], hasDiscUnits: false, locVisits: [], hasLocVisits: false, studioAway: { hasStudioAway: false, studioN: 0, awayN: 0, ticks: [], rows: [] }, coAttend: { hasCo: false, cols: [], rows: [], colStyle: '' }, sizeHist: { hasSizeHist: false, buckets: [] }, sunMon: { hasSunMon: false, hasSplit: false, sun: null, mon: null, members: [] }, avgPct: 0, avgLineBottom: '0%', avgLineLabel: '', weekdays: [], categories: [], games: [], locations: [], months: [] };
     return {
       boardModes: [
         { key: 'overview', label: 'Overview', cls: boardMode === 'overview' ? 'on' : '', on: boardMode === 'overview', pick: bind('setBoardMode', { mode: 'overview' }) },

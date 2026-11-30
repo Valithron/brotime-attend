@@ -588,3 +588,203 @@ test("Pool activity and game values normalize to Billiards in API validation and
   ]);
 });
 
+test("POST /api/forecast enforces origin, PIN, and GEMINI_API_KEY configuration, and calls Gemini Decisions + Interactions APIs", async () => {
+  const memberList = [
+    { id: "s", name: "Sterling", is_active: 1 },
+    { id: "a", name: "Adam", is_active: 1 },
+    { id: "j", name: "Julian", is_active: 1 },
+    { id: "n", name: "Nathan", is_active: 1 },
+    { id: "i", name: "Isaiah", is_active: 1 }
+  ];
+  const attendanceRows = [
+    // Sunday full house at Studio (Board Games)
+    ...memberList.map((m) => ({
+      id: 1, season_id: 1, date: "2026-10-25", activity: "Board Games", game: "Pummel Party",
+      location: "Studio", notes: "", member_id: m.id, present: 1
+    })),
+    // Monday away night where Adam & Nathan missed (giving Adam strikes)
+    ...memberList.map((m) => ({
+      id: 2, season_id: 1, date: "2026-11-02", activity: "Video Games", game: "Wardogs",
+      location: "Adam's House", notes: "", member_id: m.id, present: m.id === "a" || m.id === "n" ? 0 : 1
+    })),
+    // Three more misses for Adam so Adam reaches 4/5 live strikes
+    ...["2026-11-09", "2026-11-16", "2026-11-23"].flatMap((date, idx) =>
+      memberList.map((m) => ({
+        id: 3 + idx, season_id: 1, date, activity: "Video Games", game: "Wardogs",
+        location: "Studio", notes: "", member_id: m.id, present: m.id === "a" ? 0 : 1
+      }))
+    )
+  ];
+  const db = {
+    prepare(sql) {
+      return {
+        all: async () => {
+          if (sql.includes("FROM seasons")) return { results: [{ id: 1, name: "2026", closed: 0, imported: 0, is_current: 1 }] };
+          if (sql.includes("FROM members")) return { results: memberList };
+          if (sql.includes("FROM gatherings")) return { results: attendanceRows };
+          return { results: [] };
+        }
+      };
+    }
+  };
+
+  // GET /api/state exposes aiEnabled: false without GEMINI_API_KEY and true with it
+  const stateNoAi = await (await onRequest({
+    request: new Request("https://brotime-attend.pages.dev/api/state"),
+    env: { DB: db }
+  })).json();
+  assert.equal(stateNoAi.aiEnabled, false);
+
+  const stateWithAi = await (await onRequest({
+    request: new Request("https://brotime-attend.pages.dev/api/state"),
+    env: { DB: db, GEMINI_API_KEY: "test-key" }
+  })).json();
+  assert.equal(stateWithAi.aiEnabled, true);
+
+  // Rejects cross-origin
+  const crossOrigin = await onRequest({
+    request: new Request("https://brotime-attend.pages.dev/api/forecast", {
+      method: "POST",
+      headers: { origin: "https://evil.example", "content-type": "application/json" },
+      body: JSON.stringify({ day: "Monday" })
+    }),
+    env: { DB: db, GEMINI_API_KEY: "test-key" }
+  });
+  assert.equal(crossOrigin.status, 403);
+
+  // Enforces EDIT_PIN when configured
+  const locked = await onRequest({
+    request: new Request("https://brotime-attend.pages.dev/api/forecast", {
+      method: "POST",
+      headers: { ...sameOriginHeaders, "content-type": "application/json" },
+      body: JSON.stringify({ day: "Monday" })
+    }),
+    env: { DB: db, EDIT_PIN: "9999", GEMINI_API_KEY: "test-key" }
+  });
+  assert.equal(locked.status, 401);
+
+  // Returns clear 503 when GEMINI_API_KEY is not configured
+  const missingKey = await onRequest({
+    request: new Request("https://brotime-attend.pages.dev/api/forecast", {
+      method: "POST",
+      headers: { ...sameOriginHeaders, "content-type": "application/json" },
+      body: JSON.stringify({ day: "Monday" })
+    }),
+    env: { DB: db }
+  });
+  assert.equal(missingKey.status, 503);
+
+  // End-to-end call with unlocked PIN cookie + mocked Gemini Decisions & Interactions fetch
+  const editCookie = await createEditCookie(
+    new Request("https://brotime-attend.pages.dev/api/unlock"),
+    { EDIT_PIN: "9999" }
+  );
+  const calls = [];
+  const fakeFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push({ url, headers: init.headers, body });
+    if (url.endsWith("/v1beta/decisions")) {
+      return new Response(JSON.stringify({
+        answers: {
+          attend_a: { type: "noul", noul: 0.62, confidence: 0.62 },
+          attend_i: { type: "noul", noul: 0.91, confidence: 0.91 },
+          attend_j: { type: "noul", noul: 0.88, confidence: 0.88 },
+          attend_n: { type: "noul", noul: 0.74, confidence: 0.74 },
+          attend_s: { type: "noul", noul: 0.93, confidence: 0.93 },
+          full_house: { type: "noul", noul: 0.41, confidence: 0.59 },
+          retention_risk: { type: "score", score: 1.05, confidence: 0.68 }
+        },
+        usage: { total_input_tokens: 420, total_output_tokens: 0, total_tokens: 420 }
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url.endsWith("/v1/interactions")) {
+      return new Response(JSON.stringify({
+        id: "int_123",
+        status: "completed",
+        steps: [{
+          type: "model_output",
+          content: [{
+            type: "text",
+            text: JSON.stringify({
+              verdict: "Monday puts Adam at risk despite 4/5 beer pressure; Sunday at Studio lifts odds sharply.",
+              memberNotes: [
+                { id: "a", factor: "Missed last 4 Mondays; at 4/5 strikes so next miss owes a beer." },
+                { id: "n", factor: "Skipped the only Monday away night; reliable at Studio." }
+              ],
+              tweaks: [
+                {
+                  title: "Switch to Sunday at Studio",
+                  detail: "Sunday Board Games at Studio hit a 5/5 full house.",
+                  impact: "+0.7 expected",
+                  day: "Sunday",
+                  activity: "Board Games",
+                  location: "Studio"
+                },
+                {
+                  title: "Send Adam a 4/5 strike nudge",
+                  detail: "Adam is one absence away from owing a beer.",
+                  impact: "Protects Adam",
+                  day: null,
+                  activity: null,
+                  location: null
+                }
+              ]
+            })
+          }]
+        }]
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    throw new Error("Unexpected URL: " + url);
+  };
+
+  const okRes = await onRequest({
+    request: new Request("https://brotime-attend.pages.dev/api/forecast", {
+      method: "POST",
+      headers: {
+        ...sameOriginHeaders,
+        cookie: editCookie.split(";")[0],
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ day: "Monday", activity: "Disc Golf", location: "Studio" })
+    }),
+    env: { DB: db, EDIT_PIN: "9999", GEMINI_API_KEY: "test-gemini-key", _geminiFetch: fakeFetch }
+  });
+  assert.equal(okRes.status, 200);
+  const forecast = await okRes.json();
+
+  // Verify exact Gemini API wire contracts
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].url, "https://generativelanguage.googleapis.com/v1beta/decisions");
+  assert.equal(calls[0].headers["x-goog-api-key"], "test-gemini-key");
+  assert.equal(calls[0].body.model, "gemini-decision-1");
+  assert.equal(calls[0].body.questions.attend_a.type, "noul");
+  assert.match(calls[0].body.questions.attend_a.instructions, /Adam/);
+  assert.equal(calls[0].body.questions.retention_risk.type, "score");
+
+  assert.equal(calls[1].url, "https://generativelanguage.googleapis.com/v1/interactions");
+  assert.equal(calls[1].headers["x-goog-api-key"], "test-gemini-key");
+  assert.equal(calls[1].headers["Api-Revision"], "2026-05-20");
+  assert.equal(calls[1].body.model, "gemini-4-hydrogen");
+  assert.equal(calls[1].body.store, false);
+  assert.equal(calls[1].body.generation_config.thinking_level, "low");
+  assert.equal(calls[1].body.generation_config.temperature, undefined);
+  assert.equal(calls[1].body.response_format.mime_type, "application/json");
+
+  // Disc Golf cleared Studio location automatically
+  assert.deepEqual(forecast.proposal, { day: "Monday", activity: "Disc Golf", location: "" });
+  assert.equal(forecast.summary.fullHousePct, 41);
+  assert.equal(forecast.summary.expectedHeadcount, 4.1);
+  assert.equal(forecast.summary.riskLevel, "moderate");
+  assert.equal(forecast.summary.sampleSize, 5);
+  // Members are sorted lowest probability first so highest risk surfaces first
+  assert.equal(forecast.members[0].id, "a");
+  assert.equal(forecast.members[0].pct, 62);
+  assert.equal(forecast.members[0].strikes, 4);
+  assert.equal(forecast.members[0].tier, "risk");
+  assert.match(forecast.members[0].factor, /4\/5 strikes/);
+  assert.equal(forecast.tweaks.length, 2);
+  assert.equal(forecast.tweaks[0].day, "Sunday");
+  assert.equal(forecast.tweaks[0].location, "Studio");
+});
+
+

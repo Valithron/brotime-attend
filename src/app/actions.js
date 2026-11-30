@@ -65,6 +65,19 @@ const ACTIONS = {
     return { patch: { view: p.view, menu: null, confirmDel: false } };
   },
   setBoardMode: (S, p) => ({ patch: { boardMode: p.mode === 'trends' ? 'trends' : 'overview', raceFocus: null } }),
+  setPlannerField: (S, p) => {
+    const cur = S.planner || { day: 'Sunday', activity: '', location: '', busy: false, error: '', result: null };
+    const next = { ...cur, [p.field]: p.value, error: '' };
+    if (p.field === 'activity' && isDiscGolf(p.value)) next.location = '';
+    return { patch: { planner: next } };
+  },
+  applyPlannerTweak: (S, p) => {
+    const cur = S.planner || { day: 'Sunday', activity: '', location: '', busy: false, error: '', result: null };
+    const day = p.day || cur.day || 'Sunday';
+    const activity = p.activity != null ? normalizeActivity(p.activity) : cur.activity;
+    const location = isDiscGolf(activity) ? '' : (p.location != null ? p.location : cur.location);
+    return { patch: { planner: { ...cur, day, activity, location, error: '' } } };
+  },
   toggleRaceFocus: (S, p) => ({ patch: { raceFocus: S.raceFocus === p.id ? null : p.id } }),
   toggleAlumni: (S) => ({ patch: { showAlumni: !S.showAlumni, raceFocus: null } }),
   toggleMenu: (S, p) => ({ patch: { menu: S.menu === p.menu ? null : p.menu, confirmNew: false } }),

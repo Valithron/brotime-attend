@@ -1,6 +1,7 @@
 import { ApiError, json, readJson, requireSameOrigin } from "../_lib/http.js";
 import { currentSeason, loadAppState, validDate, validateGathering } from "../_lib/db.js";
 import { clearEditCookie, configuredPin, createEditCookie, hasValidEditSession, isPinEnabled, requireEditAccess, verifySecret } from "../_lib/auth.js";
+import { configuredGeminiKey, forecastGathering, isGeminiEnabled, validateForecastInput } from "../_lib/gemini.js";
 
 async function unlockEditing(request, env) {
   requireSameOrigin(request);
@@ -197,6 +198,21 @@ async function deleteGathering(request, env, existingId) {
   return json({ ok: true, message: "Gathering deleted." });
 }
 
+async function forecastTurnout(request, env) {
+  requireSameOrigin(request);
+  await requireEditAccess(request, env);
+  const apiKey = configuredGeminiKey(env);
+  if (!apiKey) {
+    throw new ApiError(503, "Add GEMINI_API_KEY in Cloudflare Pages settings to enable the Turnout Forecaster.");
+  }
+  const body = await readJson(request);
+  const proposal = validateForecastInput(body);
+  const appState = await loadAppState(env.DB);
+  const fetchImpl = typeof env._geminiFetch === "function" ? env._geminiFetch : fetch;
+  const result = await forecastGathering({ appState, proposal, apiKey, fetchImpl });
+  return json(result);
+}
+
 async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
@@ -205,11 +221,12 @@ async function handle(request, env) {
       loadAppState(env.DB, { liveOnly: url.searchParams.get("scope") === "live" }),
       hasValidEditSession(request, env)
     ]);
-    return json({ ...state, pinRequired: isPinEnabled(env), unlocked }, 200, { vary: "Cookie" });
+    return json({ ...state, pinRequired: isPinEnabled(env), unlocked, aiEnabled: isGeminiEnabled(env) }, 200, { vary: "Cookie" });
   }
   if (!path.startsWith("/api/")) throw new ApiError(404, "Route not found.");
   if (path === "/api/unlock" && request.method === "POST") return unlockEditing(request, env);
   if (path === "/api/lock" && request.method === "POST") return lockEditing(request, env);
+  if (path === "/api/forecast" && request.method === "POST") return forecastTurnout(request, env);
   if (path === "/api/gatherings" && request.method === "POST") return writeGathering(request, env);
   const gatheringMatch = path.match(/^\/api\/gatherings\/([^/]+)$/);
   if (gatheringMatch && request.method === "PUT") {

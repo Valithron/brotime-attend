@@ -18,6 +18,8 @@ class Component extends DCLogic {
       setDate: field('date'), setActivity: field('activity'), setNotes: field('notes'),
       setGameChoice: field('gameChoice'), setGameOther: field('gameOther'),
       setLocationChoice: field('locationChoice'), setLocationOther: field('locationOther'),
+      setPlannerActivity: (e) => this.dispatch('setPlannerField', { field: 'activity', value: e.target.value }),
+      setPlannerLocation: (e) => this.dispatch('setPlannerField', { field: 'location', value: e.target.value }),
       setPinValue: (e) => this.setState({ pinModal: { ...this.state.pinModal, value: e.target.value, error: '' } }),
       pinKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.submitPin(); } },
       refreshData: () => { this.dispatch('closeMenu'); this.loadServerState(); }
@@ -52,10 +54,20 @@ class Component extends DCLogic {
     }
     const needsUnlock = this.state.pinRequired && !this.state.unlocked && (
       (name === 'nav' && payload && payload.view === 'record') ||
-      ['startEdit', 'askNewSeason', 'saveGathering', 'deleteGathering', 'settleBeer', 'undoBeer', 'startSeason'].includes(name)
+      ['startEdit', 'askNewSeason', 'saveGathering', 'deleteGathering', 'settleBeer', 'undoBeer', 'startSeason', 'runForecast', 'tryPlannerTweak'].includes(name)
     );
     if (needsUnlock) {
       this.openPinModal({ name, payload: payload || {} });
+      return;
+    }
+    if (name === 'tryPlannerTweak') {
+      const applied = ACTIONS.applyPlannerTweak(this.state, payload || {});
+      if (applied.patch) this.setState(applied.patch);
+      this.runForecast(applied.patch ? applied.patch.planner : null);
+      return;
+    }
+    if (name === 'runForecast') {
+      this.runForecast();
       return;
     }
     if (['saveGathering', 'deleteGathering', 'settleBeer', 'undoBeer', 'startSeason'].includes(name)) {
@@ -454,6 +466,7 @@ class Component extends DCLogic {
         today: isoToday(),
         pinRequired: !!data.pinRequired,
         unlocked: data.unlocked !== false,
+        aiEnabled: Object.hasOwn(data, 'aiEnabled') ? !!data.aiEnabled : existing.aiEnabled !== false,
         seasons: data.seasons,
         nextId: maxId
       });
@@ -464,6 +477,47 @@ class Component extends DCLogic {
       }
       this.showToast(error.message || 'Could not connect to the live tracker.', false);
       return false;
+    }
+  }
+
+  async runForecast(override) {
+    const cur = override || this.state.planner || { day: 'Sunday', activity: '', location: '', busy: false, error: '', result: null };
+    const version = this._forecastVersion = (this._forecastVersion || 0) + 1;
+    this.setState({
+      planner: { ...cur, busy: true, error: '' }
+    });
+    try {
+      const response = await fetch('/api/forecast', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          day: cur.day || 'Sunday',
+          activity: cur.activity || '',
+          location: isDiscGolf(cur.activity) ? '' : (cur.location || '')
+        })
+      });
+      const result = await this.readApiJson(response, 'Could not generate a turnout forecast.');
+      if (version !== this._forecastVersion) return;
+      const latest = this.state.planner || cur;
+      this.setState({
+        planner: { ...latest, busy: false, error: '', result }
+      });
+    } catch (error) {
+      if (version !== this._forecastVersion) return;
+      const latest = this.state.planner || cur;
+      if (error && error.status === 401) {
+        this.setState({
+          pinRequired: true,
+          unlocked: false,
+          planner: { ...latest, busy: false, error: '' }
+        });
+        this.openPinModal({ name: 'runForecast', payload: {} }, error.message || 'Enter the BroTime PIN to continue.');
+        return;
+      }
+      this.setState({
+        planner: { ...latest, busy: false, error: error.message || 'Could not generate a turnout forecast.' }
+      });
     }
   }
 

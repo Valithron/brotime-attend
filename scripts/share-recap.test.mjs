@@ -738,3 +738,97 @@ test('Pool normalizes to Billiards across History, Trends, Members, Record form,
   assert.equal(recap.split('\n')[1], 'Billiards · The Crooked Cue');
 });
 
+test('Full-House Planner clears location for Disc Golf, gates behind PIN, renders forecast odds, and applies tweaks', async () => {
+  const forecastPayloads = [];
+  const context = makeContext({
+    fetch: async (url, init) => {
+      if (url === '/api/unlock') {
+        return { ok: true, json: async () => ({ ok: true, unlocked: true }) };
+      }
+      if (url === '/api/forecast') {
+        const body = JSON.parse(init.body);
+        forecastPayloads.push(body);
+        return {
+          ok: true,
+          json: async () => ({
+            ok: true,
+            proposal: body,
+            summary: {
+              expectedHeadcount: body.day === 'Sunday' ? 4.6 : 3.9,
+              fullHousePct: body.day === 'Sunday' ? 72 : 34,
+              riskLevel: body.day === 'Sunday' ? 'low' : 'high',
+              riskScore: body.day === 'Sunday' ? 0.35 : 1.5,
+              verdict: body.day === 'Sunday' ? 'Sunday at Studio is your highest full-house setup.' : 'Monday creates friction for Adam.',
+              sampleSize: 73
+            },
+            members: [
+              { id: 'a', name: 'Adam', probability: 0.58, pct: 58, confidence: 0.58, strikes: 4, owed: 0, tier: 'risk', factor: 'At 4/5 strikes; skips Mondays often.' },
+              { id: 's', name: 'Sterling', probability: 0.94, pct: 94, confidence: 0.94, strikes: 0, owed: 0, tier: 'strong', factor: 'Consistent on all nights.' }
+            ],
+            tweaks: [
+              { title: 'Move to Sunday at Studio', detail: 'Sunday Studio nights hit 90%+ turnout.', impact: '+0.7 expected', day: 'Sunday', activity: 'Board Games', location: 'Studio' },
+              { title: 'Remind Adam of 4/5 strikes', detail: 'One miss earns a beer.', impact: 'Protects Adam', day: null, activity: null, location: null }
+            ]
+          })
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    }
+  });
+
+  const component = new context.ComponentForTest({});
+  component.state = {
+    ...context.initialState(true),
+    boardMode: 'trends',
+    pinRequired: true,
+    unlocked: false
+  };
+
+  // Disc Golf hides location selector and clears stored location
+  component.dispatch('setPlannerField', { field: 'location', value: 'Studio' });
+  assert.equal(component.state.planner.location, 'Studio');
+  component.dispatch('setPlannerField', { field: 'activity', value: 'Disc Golf' });
+  assert.equal(component.state.planner.location, '');
+  let view = component.renderVals();
+  assert.equal(view.trends.planner.isDiscGolf, true);
+  assert.equal(view.trends.planner.showLocation, false);
+
+  // Switch to Monday + Board Games and trigger forecast while locked -> opens PIN modal
+  component.dispatch('setPlannerField', { field: 'day', value: 'Monday' });
+  component.dispatch('setPlannerField', { field: 'activity', value: 'Board Games' });
+  component.dispatch('runForecast');
+  assert.equal(component.state.pinModal.open, true);
+  assert.equal(forecastPayloads.length, 0);
+
+  // Unlocking via PIN resumes the forecast automatically
+  component.state.pinModal.value = '7190';
+  await component.submitPin();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(forecastPayloads.length, 1);
+  assert.deepEqual(forecastPayloads[0], { day: 'Monday', activity: 'Board Games', location: '' });
+
+  view = component.renderVals();
+  assert.equal(view.trends.planner.hasResult, true);
+  assert.equal(view.trends.planner.expectedText, '3.9 / 5');
+  assert.equal(view.trends.planner.fullHouseText, '34%');
+  assert.equal(view.trends.planner.fullHouseCls, 'risk');
+  assert.equal(view.trends.planner.riskLabel, 'High');
+  assert.equal(view.trends.planner.members[0].id, 'a');
+  assert.equal(view.trends.planner.members[0].hasStrikeWarn, true);
+  assert.equal(view.trends.planner.members[0].strikeCls, 'hot');
+  assert.equal(view.trends.planner.tweaks[0].canApply, true);
+  assert.equal(view.trends.planner.tweaks[1].canApply, false);
+
+  // Clicking "Try this" applies tweak fields and immediately re-forecasts
+  component.dispatch('tryPlannerTweak', { day: 'Sunday', activity: 'Board Games', location: 'Studio' });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(forecastPayloads.length, 2);
+  assert.deepEqual(forecastPayloads[1], { day: 'Sunday', activity: 'Board Games', location: 'Studio' });
+  view = component.renderVals();
+  assert.equal(view.trends.planner.expectedText, '4.6 / 5');
+  assert.equal(view.trends.planner.fullHouseCls, 'full');
+  assert.equal(view.trends.planner.riskLabel, 'Low');
+  clearTimeout(component._toastTimer);
+});
+
+
