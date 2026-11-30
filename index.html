@@ -902,13 +902,15 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 
 /* ---------- board: Planner tab ---------- */
 .planner-page{display:flex;flex-direction:column;gap:16px}
-.planner-bar{display:flex;flex-direction:column;gap:12px}
+.planner-toolbar{display:flex;flex-direction:column;gap:12px}
 .planner-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .planner-days{display:inline-flex;gap:6px;flex:none}
-.planner-days .chip{min-height:42px;padding:0 14px}
-.planner-sel{flex:1 1 160px;min-height:42px;height:42px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--s2);color:var(--tx)}
-.planner-sel:focus{border-color:var(--am);outline:none}
-.planner-loc-tag{min-height:42px;padding:0 14px;border-radius:12px;border:1px dashed var(--line-2);color:var(--mu);display:inline-flex;align-items:center;font-size:14px;font-weight:600}
+.planner-days .chip{min-height:42px;padding:0 14px;border-color:rgba(242,178,76,.28)}
+.planner-days .chip.on{background:rgba(242,178,76,.14);color:var(--am);border-color:var(--am)}
+.planner-sel{flex:1 1 160px;min-height:42px;height:42px;padding:0 12px;border-radius:12px;border:1px solid rgba(242,178,76,.34);background:var(--s2);color:var(--tx);color-scheme:dark;transition:border-color .15s var(--ease)}
+.planner-sel:hover,.planner-sel:focus{border-color:var(--am);outline:none}
+.planner-sel option{background:var(--s2);color:var(--tx)}
+.planner-loc-tag{min-height:42px;padding:0 14px;border-radius:12px;border:1px dashed rgba(242,178,76,.34);color:var(--mu);display:inline-flex;align-items:center;font-size:14px;font-weight:600}
 .planner-go{min-height:42px;padding:0 20px;flex:none}
 .planner-quota{margin-left:auto;color:var(--faint);font-size:12px;font-weight:600;padding:4px 9px;border-radius:99px;border:1px solid var(--line);background:var(--s2);white-space:nowrap}
 .planner-note{padding:10px 12px;border-radius:12px;border:1px dashed var(--line-2);color:var(--mu);font-size:14px;line-height:1.45}
@@ -1567,7 +1569,7 @@ button.c-sq:hover,button.c-sq:focus-visible{transform:scale(1.28);z-index:2;outl
 
         <sc-if value="{{showBoardPlanner}}" hint-placeholder-val="{{ false }}">
           <div class="planner-page" data-planner-root>
-            <div class="panel planner-bar">
+            <div class="panel planner-toolbar">
               <div class="planner-controls">
                 <div class="planner-days" role="group" aria-label="Proposed day">
                   <sc-for list="{{planner.days}}" as="d" hint-placeholder-count="2">
