@@ -738,6 +738,41 @@ test('Pool normalizes to Billiards across History, Trends, Members, Record form,
   assert.equal(recap.split('\n')[1], 'Billiards · The Crooked Cue');
 });
 
+test('Games tiles count game activities, not movie titles or courses', () => {
+  const context = makeContext();
+  const state = context.initialState(false);
+  state.today = '2026-12-07';
+  state.boardMode = 'trends';
+  state.memberId = 's';
+  state.seasons = [{
+    id: 1, name: '2026', closed: false, imported: false, paid: {},
+    sessions: [
+      session(4, '2026-11-15', { id: 1, activity: 'Movie Night', game: 'Dune 1' }),
+      session(5, '2026-11-22', { id: 2, activity: 'Disc Golf', game: '', location: 'Aviary' }),
+      session(5, '2026-11-29', { id: 3, activities: [
+        { activity: 'Video Games', game: 'Wardogs' },
+        { activity: 'Board Games', game: 'Pummel Party' },
+        { activity: 'Movie Night', game: 'Dune 2' }
+      ] }),
+      session(5, '2026-12-06', { id: 4, activity: 'Board Games', game: 'Dune 1' })
+    ]
+  }];
+  const ctx = context.buildContext(state);
+  const bind = () => () => {};
+  const { mv } = context.SelectorsForTest.member(ctx, bind);
+  const { trends } = context.SelectorsForTest.board(ctx, bind);
+  const tilesByName = (units) => Object.fromEntries(Array.from(units,
+    (g) => [g.name, Array.from(g.tiles, (t) => t.sid)]));
+  const expectedGames = { 'Dune 1': [4], 'Pummel Party': [3], Wardogs: [3] };
+
+  assert.deepEqual(tilesByName(mv.gameUnits), expectedGames);
+  assert.deepEqual(tilesByName(trends.gameUnits), expectedGames);
+  assert.equal(mv.gameUnits.find((g) => g.name === 'Dune 1').frac, '1/1');
+  assert.equal(mv.catPie.rows.find((r) => r.name === 'Movie Night').frac, '1/2');
+  assert.deepEqual(tilesByName(mv.discUnits), { Aviary: [2] });
+  assert.deepEqual(tilesByName(trends.discUnits), { Aviary: [2] });
+});
+
 test('Full-House Planner clears location for Disc Golf, gates behind PIN, renders forecast odds, and applies tweaks', async () => {
   const forecastPayloads = [];
   const context = makeContext({

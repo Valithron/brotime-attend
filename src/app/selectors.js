@@ -359,6 +359,16 @@ function buildMemberCatPie(mm) {
   return { hasPie: true, hasSlices: slices.length > 0, totalAtt: String(totalAtt), slices, rows };
 }
 
+const GAME_UNIT_ACTIVITIES = new Set(['Video Games', 'Board Games', 'Poker', 'Billiards']);
+
+function unitListNames(session, discOnly) {
+  // Other categories also store their detail in game (for example, a movie title).
+  return [...new Set(sessionActivities(session)
+    .filter((a) => discOnly ? isDiscGolf(a.activity) : GAME_UNIT_ACTIVITIES.has(a.activity))
+    .map((a) => discOnly ? (a.game || a.location) : a.game)
+    .filter(Boolean))];
+}
+
 function buildMemberUnitList(C, mm, bind, { discOnly = false } = {}) {
   const map = {};
   C.rows.forEach((r) => {
@@ -367,13 +377,7 @@ function buildMemberUnitList(C, mm, bind, { discOnly = false } = {}) {
     const here = !!raw;
     const outcome = r.outcomes.find((o) => o.id === mm.id);
     const beer = !!(outcome && outcome.beer);
-    const acts = sessionActivities(r.s);
-    const names = [...new Set(
-      acts
-        .filter((a) => (discOnly ? isDiscGolf(a.activity) : !isDiscGolf(a.activity)))
-        .map((a) => (discOnly ? (a.game || a.location) : a.game))
-        .filter(Boolean)
-    )];
+    const names = unitListNames(r.s, discOnly);
     names.forEach((g) => {
       if (!map[g]) map[g] = { p: 0, t: 0, items: [] };
       map[g].t++;
@@ -781,13 +785,7 @@ function buildGroupUnitList(ctx, bind, { discOnly = false } = {}) {
   const map = {};
   rows.forEach((r) => {
     if (!r.known) return;
-    const acts = sessionActivities(r.s);
-    const names = [...new Set(
-      acts
-        .filter((a) => (discOnly ? isDiscGolf(a.activity) : !isDiscGolf(a.activity)))
-        .map((a) => (discOnly ? (a.game || a.location) : a.game))
-        .filter(Boolean)
-    )];
+    const names = unitListNames(r.s, discOnly);
     names.forEach((g) => {
       if (!map[g]) map[g] = { p: 0, k: 0, items: [] };
       map[g].p += r.present;
